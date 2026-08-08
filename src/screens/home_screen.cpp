@@ -2,6 +2,7 @@
 #include "screens/home_screen.h"
 
 #include "core/constants.h"
+#include "data/game_data.h"
 #include "input/input.h"
 #include "logic/account.h"
 #include "raylib.h"
@@ -51,6 +52,8 @@ void HomeScreen::onEnter() {
     _account = logic::createDefaultAccount();
   }
 
+  _heroReg.loadFromJson(data::readFile("assets/data/heroes.json"));
+
   _selectedIndex = -1;
 
   buildHeroGrid();
@@ -95,14 +98,16 @@ void HomeScreen::buildHeroGrid() {
   for (const auto& save : _account.heroes) {
     Hero hero;
     hero.slug = save.slug;
-    hero.name = slugToDisplayName(save.slug);
-    hero.description = "";
+
+    data::HeroData heroData = _heroReg.getHero(save.slug);
+    hero.name = heroData.name.empty() ? slugToDisplayName(save.slug) : heroData.name;
+    hero.description = heroData.description;
     hero.lifeMax = save.lifeMax;
     hero.shield = save.shield;
     hero.cost = save.cost;
     hero.startingItems = save.bag;
-    hero.spriteX = 0;
-    hero.spriteY = 0;
+    hero.spriteX = heroData.spriteX;
+    hero.spriteY = heroData.spriteY;
     hero.locked = save.locked;
     _heroes.push_back(hero);
   }

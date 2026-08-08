@@ -236,7 +236,7 @@ tasks:
     critical: false
   T029:
     name: Json Data Loading
-    status: pending
+    status: done
     depends:
       - T003
       - T002

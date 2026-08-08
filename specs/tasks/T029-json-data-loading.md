@@ -1,6 +1,6 @@
 # T029: JSON Data Loading
 
-## Status: pending
+## Status: done
 ## Phase: 6
 
 ## Goal
@@ -247,17 +247,18 @@ public:
 - Logic layer (`game::logic::`) must not depend on data layer — enrichment happens at screen level
 
 ## Acceptance Criteria
-- [ ] Card sprites render from cards.png atlas (shields, heals, golds, monsters)
-- [ ] Hero sprites render in hero panel and home grid
-- [ ] Item sprites display correctly in inventory
-- [ ] Shield/heal/gold cards have uniform value distribution (1-9 equally likely)
-- [ ] Monster cards respect biome + value lookup
-- [ ] 4 original heroes have correct stats (warrior shield=10, starting items)
-- [ ] 4 custom heroes are locked by default
-- [ ] Fallback works: missing JSON → hardcoded defaults
-- [ ] All unit tests pass
+- [x] Card sprites render from cards.png atlas (shields, heals, golds, monsters)
+- [x] Hero sprites render in hero panel and home grid
+- [x] Item sprites display correctly in inventory
+- [x] Shield/heal/gold cards have uniform value distribution (1-9 equally likely)
+- [x] Monster cards respect biome + value lookup
+- [x] 4 original heroes have correct stats (warrior shield=10, starting items)
+- [x] 4 custom heroes are locked by default
+- [x] Fallback works: missing JSON → hardcoded defaults
+- [x] All unit tests pass
 
 ## Notes
 - Verified card spawning mechanism against original JS: shields/heals/golds use `_.sample()` (uniform random across all 9 entries). Monsters use value-first lookup by biome+value.
 - The data layer enriches cards AFTER board generation — `board_gen.cpp` creates skeleton cards with slug+type+value, then `enrichBoard()` fills sprite data.
 - nlohmann/json 3.10.5 is installed as system package on Ubuntu 22.04.
+- Implemented 2026-08-08: Created `src/data/game_data.h` and `src/data/game_data.cpp` with 5 registry classes (CardRegistry, ItemRegistry, HeroRegistry, LevelRegistry, BiomeRegistry). Fixed all JSON data files to match spec. Integrated with game_screen and home_screen. All 104 tests pass.

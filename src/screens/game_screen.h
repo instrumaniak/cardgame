@@ -4,6 +4,7 @@
 #include "core/entities.h"
 #include "core/screen.h"
 #include "core/types.h"
+#include "data/game_data.h"
 
 #include <random>
 
@@ -18,6 +19,7 @@ class GameScreen : public Screen {
   Button _mainMenuBtn;
   float _delayTimer = 0.0f;
   bool _isDelaying = false;
+  data::AllRegistries _regs;
 
 public:
   ScreenID id() const override;

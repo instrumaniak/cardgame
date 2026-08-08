@@ -50,6 +50,8 @@ void GameScreen::onEnter() {
     _account = logic::createDefaultAccount();
   }
 
+  _regs = data::loadAllRegistries();
+
   _delayTimer = 0.0f;
   _isDelaying = false;
 
@@ -69,16 +71,7 @@ void GameScreen::initGameState() {
   _game.player.athelasUsed = false;
 
   for (const auto& slug : _hero.startingItems) {
-    Card item;
-    item.slug = slug;
-    item.cardType = CardType::Item;
-    item.value = 0;
-    item.name = slug;
-    item.description = "";
-    item.spriteX = 0;
-    item.spriteY = 0;
-    item.spriteW = 0;
-    item.spriteH = 0;
+    Card item = _regs.items.getItem(slug);
     _game.player.inventory.items.push_back(item);
   }
 
@@ -112,6 +105,9 @@ void GameScreen::generateBoard() {
   _game.currentBiome = result.biome;
   _game.currentRow = 0;
   _game.currentCol = 1;
+
+  data::enrichBoard(_game.board, _regs.cards, _regs.items);
+
   _game.status = GameStatus::Ready;
 }
 

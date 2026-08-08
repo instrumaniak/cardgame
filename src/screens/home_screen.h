@@ -3,6 +3,7 @@
 
 #include "core/screen.h"
 #include "core/types.h"
+#include "data/game_data.h"
 
 #include <vector>
 
@@ -13,6 +14,7 @@ class HomeScreen : public Screen {
   std::vector<Hero> _heroes;
   int _selectedIndex = -1;
   Button _startButton;
+  data::HeroRegistry _heroReg;
 
 public:
   ScreenID id() const override;
