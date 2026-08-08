@@ -270,6 +270,18 @@ tasks:
       - T002
     phase: 4
     critical: false
+  T034:
+    name: Visual Fixes
+    status: pending
+    depends: ~
+    phase: 6
+    critical: false
+  T035:
+    name: drag-n-drop fix
+    status: pending
+    depends: ~
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

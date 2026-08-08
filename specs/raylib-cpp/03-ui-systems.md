@@ -238,6 +238,40 @@ void drawGoldDisplay(const ResourceManager& res, int gold);
 - Start button centered below hero grid
 - Locked hero click → prompt unlock (if enough gold)
 
+## Input & Interaction (Game Screen)
+
+### Hero Drag-and-Drop
+
+The player interacts with the board by dragging the hero card onto a board slot. This replaces click-to-play with a spatial drag mechanic.
+
+- Hero card is rendered on the board at the current row/column
+- Player presses mouse on the hero, drags it toward a board slot, releases to play
+- Drop validity: slot has a card, same row as hero, column distance <= 1
+- Visual feedback:
+  - **Ready (idle)**: green glow around the hero card
+  - **Dragging**: hero scales to 1.25x, follows mouse cursor, elevated z-index
+  - **Hover valid target**: orange overlay (`rgba(232,143,40,0.25)`) on the slot
+  - **Invalid drop**: hero snaps back to original position
+- On successful drop:
+  - Hero snaps above the played card (offset by column: left/center/right)
+  - Played card fades out (death animation, ~0.55s)
+  - Card effect resolves via `logic::playCard()`
+  - If monster in next row at same column: monster attack animation (~0.96s)
+- Screen protection blocks input during HeroDrop/MonsterAttack transitions
+
+### Hero Board Position
+
+```
+heroCenterX = BOARD_X + currentCol * (CARD_WIDTH + CARD_GAP) + CARD_WIDTH / 2
+heroCenterY = BOARD_Y + CARD_HEIGHT / 2
+```
+
+After drop, snap offsets:
+- Column 0: `translateX = -(CARD_WIDTH + 8)`
+- Column 1: `translateX = 0`
+- Column 2: `translateX = CARD_WIDTH + 8`
+- All columns: `translateY = -(CARD_HEIGHT + 8)`
+
 ## WIN/LOSE Screens (drawn as overlays in game_screen::draw)
 
 ```cpp
