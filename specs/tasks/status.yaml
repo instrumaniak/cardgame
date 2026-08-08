@@ -195,7 +195,7 @@ tasks:
     critical: true
   T025:
     name: Win Lose Screens
-    status: pending
+    status: done
     depends:
       - T006
       - T013

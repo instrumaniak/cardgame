@@ -4,6 +4,8 @@
 #include "core/resource.h"
 #include "screens/game_screen.h"
 #include "screens/home_screen.h"
+#include "screens/lose_screen.h"
+#include "screens/win_screen.h"
 
 #include <memory>
 
@@ -15,21 +17,6 @@ constexpr std::size_t screenIndex(ScreenID id) {
   return static_cast<std::size_t>(id);
 }
 
-class PlaceholderScreen : public Screen {
-  ScreenID _id;
-
-public:
-  explicit PlaceholderScreen(ScreenID id) : _id(id) {}
-
-  ScreenID id() const override {
-    return _id;
-  }
-  void update(float dt) override {
-    (void)dt;
-  }
-  void draw() override {}
-};
-
 } // namespace
 
 void ScreenManager::init(ResourceManager& res, Layout& layout) {
@@ -40,8 +27,13 @@ void ScreenManager::init(ResourceManager& res, Layout& layout) {
   auto game = std::make_unique<GameScreen>();
   game->setResources(&res, &layout, this);
   _screens[screenIndex(ScreenID::Game)] = std::move(game);
-  _screens[screenIndex(ScreenID::Win)] = std::make_unique<PlaceholderScreen>(ScreenID::Win);
-  _screens[screenIndex(ScreenID::Lose)] = std::make_unique<PlaceholderScreen>(ScreenID::Lose);
+  auto win = std::make_unique<WinScreen>();
+  win->setResources(&res, &layout, this);
+  _screens[screenIndex(ScreenID::Win)] = std::move(win);
+
+  auto lose = std::make_unique<LoseScreen>();
+  lose->setResources(&res, &layout, this);
+  _screens[screenIndex(ScreenID::Lose)] = std::move(lose);
 
   _current = nullptr;
   _next = nullptr;

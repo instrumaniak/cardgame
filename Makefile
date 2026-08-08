@@ -16,6 +16,8 @@ SRC       := src/main.cpp \
             src/render/overlay.cpp \
             src/screens/home_screen.cpp \
             src/screens/game_screen.cpp \
+            src/screens/win_screen.cpp \
+            src/screens/lose_screen.cpp \
             src/logic/items.cpp \
             src/logic/account.cpp \
             src/logic/level_config.cpp \

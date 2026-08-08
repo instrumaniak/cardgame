@@ -14,7 +14,8 @@
 #include "render/board_draw.h"
 #include "render/hero_panel.h"
 #include "render/hud_draw.h"
-#include "render/overlay.h"
+#include "screens/lose_screen.h"
+#include "screens/win_screen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -145,8 +146,6 @@ void GameScreen::update(float dt) {
 
   case GameStatus::Ready: {
     Vector2 mousePos = virtualMousePosition(*_layout);
-    _primaryBtn.hovered = CheckCollisionPointRec(mousePos, _primaryBtn.bounds);
-    _mainMenuBtn.hovered = CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds);
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
       handleClick(mousePos);
@@ -161,26 +160,14 @@ void GameScreen::update(float dt) {
 
   case GameStatus::Win:
   case GameStatus::Lose: {
-    Vector2 mousePos = virtualMousePosition(*_layout);
-    _primaryBtn.hovered = CheckCollisionPointRec(mousePos, _primaryBtn.bounds);
-    _mainMenuBtn.hovered = CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds);
-
-    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-      if (CheckCollisionPointRec(mousePos, _primaryBtn.bounds)) {
-        logic::addGold(_account, _game.goldEarned);
-        std::ofstream saveFile("save.json");
-        if (saveFile.is_open()) {
-          saveFile << logic::saveAccount(_account);
-        }
-        initGameState();
-      } else if (CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds)) {
-        logic::addGold(_account, _game.goldEarned);
-        std::ofstream saveFile("save.json");
-        if (saveFile.is_open()) {
-          saveFile << logic::saveAccount(_account);
-        }
-        _screenManager->switchTo(ScreenID::Home);
-      }
+    if (_game.status == GameStatus::Win) {
+      auto* winScreen = static_cast<WinScreen*>(_screenManager->getScreen(ScreenID::Win));
+      winScreen->setResult(_hero, _account, _game.goldEarned, calculateScore());
+      _screenManager->switchTo(ScreenID::Win);
+    } else {
+      auto* loseScreen = static_cast<LoseScreen*>(_screenManager->getScreen(ScreenID::Lose));
+      loseScreen->setResult(_hero, _account, _game.goldEarned, calculateScore());
+      _screenManager->switchTo(ScreenID::Lose);
     }
     break;
   }
@@ -239,36 +226,6 @@ void GameScreen::draw() {
   );
   render::drawHeroPanel(*_res, _game.player, _hero, 0.0f, 0.0f);
   render::drawHud(*_res, _game.currentLevel, _game.goldEarned, _game.effects);
-
-  if (_game.status == GameStatus::Win) {
-    int score = calculateScore();
-    int totalGold = _account.gold + _game.goldEarned;
-    render::drawWinOverlay(
-      *_res,
-      _hero.name,
-      _game.goldEarned,
-      totalGold,
-      score,
-      _primaryBtn,
-      _mainMenuBtn,
-      static_cast<float>(DESIGN_WIDTH),
-      static_cast<float>(DESIGN_HEIGHT)
-    );
-  } else if (_game.status == GameStatus::Lose) {
-    int score = calculateScore();
-    int totalGold = _account.gold + _game.goldEarned;
-    render::drawLoseOverlay(
-      *_res,
-      _hero.name,
-      _game.goldEarned,
-      totalGold,
-      score,
-      _primaryBtn,
-      _mainMenuBtn,
-      static_cast<float>(DESIGN_WIDTH),
-      static_cast<float>(DESIGN_HEIGHT)
-    );
-  }
 }
 
 } // namespace game

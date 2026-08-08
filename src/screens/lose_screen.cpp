@@ -1,0 +1,100 @@
+// src/screens/lose_screen.cpp — Defeat screen implementation
+#include "screens/lose_screen.h"
+
+#include "core/constants.h"
+#include "input/input.h"
+#include "logic/account.h"
+#include "raylib.h"
+#include "render/overlay.h"
+
+#include <fstream>
+
+namespace game {
+
+namespace {
+
+constexpr float BTN_WIDTH = 160.0f;
+constexpr float BTN_HEIGHT = 40.0f;
+constexpr float BTN_GAP = 20.0f;
+
+void initButtonBounds(Button& primary, Button& mainMenu) {
+  float totalBtnWidth = BTN_WIDTH * 2 + BTN_GAP;
+  float btnX = (DESIGN_WIDTH - totalBtnWidth) / 2.0f;
+  float btnY = DESIGN_HEIGHT * 0.65f;
+  primary.bounds = {btnX, btnY, BTN_WIDTH, BTN_HEIGHT};
+  mainMenu.bounds = {btnX + BTN_WIDTH + BTN_GAP, btnY, BTN_WIDTH, BTN_HEIGHT};
+}
+
+} // anonymous namespace
+
+ScreenID LoseScreen::id() const {
+  return ScreenID::Lose;
+}
+
+void LoseScreen::setResult(const Hero& hero, const Account& account, int goldEarned, int score) {
+  _hero = hero;
+  _account = account;
+  _goldEarned = goldEarned;
+  _score = score;
+}
+
+void LoseScreen::onEnter() {
+  int halfGold = _goldEarned / 2;
+  logic::addGold(_account, halfGold);
+
+  std::ofstream saveFile("save.json");
+  if (saveFile.is_open()) {
+    saveFile << logic::saveAccount(_account);
+  }
+
+  _primaryBtn.text = "Play Again";
+  _primaryBtn.hovered = false;
+  _mainMenuBtn.text = "Main Menu";
+  _mainMenuBtn.hovered = false;
+  initButtonBounds(_primaryBtn, _mainMenuBtn);
+}
+
+void LoseScreen::update(float dt) {
+  (void)dt;
+
+  if (!_layout) {
+    return;
+  }
+
+  Vector2 mousePos = virtualMousePosition(*_layout);
+
+  _primaryBtn.hovered = CheckCollisionPointRec(mousePos, _primaryBtn.bounds);
+  _mainMenuBtn.hovered = CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds);
+
+  if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+    if (CheckCollisionPointRec(mousePos, _primaryBtn.bounds)) {
+      _screenManager->switchTo(ScreenID::Game);
+    } else if (CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds)) {
+      _screenManager->switchTo(ScreenID::Home);
+    }
+  }
+}
+
+void LoseScreen::draw() {
+  if (!_res) {
+    return;
+  }
+
+  ClearBackground(BLACK);
+
+  int halfGold = _goldEarned / 2;
+  int totalGold = _account.gold;
+  render::drawLoseOverlay(
+    *_res,
+    _hero.name,
+    halfGold,
+    totalGold,
+    _score,
+    _primaryBtn,
+    _mainMenuBtn,
+    static_cast<float>(DESIGN_WIDTH),
+    static_cast<float>(DESIGN_HEIGHT)
+  );
+}
+
+} // namespace game

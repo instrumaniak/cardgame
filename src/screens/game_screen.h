@@ -15,8 +15,6 @@ class GameScreen : public Screen {
   Hero _hero;
   Account _account;
   std::mt19937 _rng;
-  Button _primaryBtn;
-  Button _mainMenuBtn;
   float _delayTimer = 0.0f;
   bool _isDelaying = false;
   data::AllRegistries _regs;

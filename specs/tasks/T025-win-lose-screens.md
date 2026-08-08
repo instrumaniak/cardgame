@@ -1,6 +1,6 @@
 # T025: Win / Lose Screens
 
-## Status: pending
+## Status: done
 ## Phase: 5
 
 ## Goal
@@ -35,10 +35,14 @@ WinScreen and LoseScreen that show results and handle play again / main menu.
 - Uses Screen base, saves account on enter
 
 ## Acceptance Criteria
-- [ ] Win shows full gold
-- [ ] Lose shows half gold
-- [ ] Play again starts new game
-- [ ] Main menu returns home
+- [x] Win shows full gold
+- [x] Lose shows half gold
+- [x] Play again starts new game
+- [x] Main menu returns home
 
 ## Notes
-( filled in during/after implementation )
+- Extracted win/lose handling from GameScreen into dedicated WinScreen/LoseScreen classes
+- GameScreen transitions via setResult() then switchTo(Win/Lose)
+- WinScreen adds full gold in onEnter(), LoseScreen adds half gold
+- Removed PlaceholderScreen from ScreenManager
+- Removed _primaryBtn/_mainMenuBtn from GameScreen (no longer needed)
