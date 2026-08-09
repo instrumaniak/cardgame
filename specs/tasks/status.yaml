@@ -220,7 +220,7 @@ tasks:
     critical: false
   T027:
     name: Sound Integration
-    status: pending
+    status: done
     depends:
       - T004
       - T024

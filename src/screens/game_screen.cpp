@@ -2,6 +2,7 @@
 #include "screens/game_screen.h"
 
 #include "core/constants.h"
+#include "core/sfx.h"
 #include "core/slugs.h"
 #include "input/input.h"
 #include "logic/account.h"
@@ -109,6 +110,9 @@ void GameScreen::generateBoard() {
 
   data::enrichBoard(_game.board, _regs.cards, _regs.items);
 
+  if (_res) {
+    playSfx(*_res, Sfx::DealCard);
+  }
   _game.status = GameStatus::Ready;
 }
 
@@ -161,10 +165,12 @@ void GameScreen::update(float dt) {
   case GameStatus::Win:
   case GameStatus::Lose: {
     if (_game.status == GameStatus::Win) {
+      playSfx(*_res, Sfx::Win);
       auto* winScreen = static_cast<WinScreen*>(_screenManager->getScreen(ScreenID::Win));
       winScreen->setResult(_hero, _account, _game.goldEarned, calculateScore());
       _screenManager->switchTo(ScreenID::Win);
     } else {
+      playSfx(*_res, Sfx::Lose);
       auto* loseScreen = static_cast<LoseScreen*>(_screenManager->getScreen(ScreenID::Lose));
       loseScreen->setResult(_hero, _account, _game.goldEarned, calculateScore());
       _screenManager->switchTo(ScreenID::Lose);
@@ -201,7 +207,10 @@ void GameScreen::handleClick(Vector2 mousePos) {
       };
 
       if (CheckCollisionPointRec(mousePos, cardRect)) {
-        logic::playCard(_game, row, col, _rng);
+        CardEffect effect = logic::playCard(_game, row, col, _rng);
+        if (effect.soundEffect != Sfx::None) {
+          playSfx(*_res, effect.soundEffect);
+        }
         return;
       }
     }

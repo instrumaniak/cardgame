@@ -95,7 +95,7 @@ CardEffect resolveHeal(const Card& card, PlayerState& player, const std::vector<
 
   CardEffect effect{};
   effect.healed = player.health.current - previousHp;
-  effect.soundEffect = Sfx::None;
+  effect.soundEffect = Sfx::Equip;
   return effect;
 }
 

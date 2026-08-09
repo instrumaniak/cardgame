@@ -12,8 +12,9 @@ namespace game::logic {
 // Main card interaction entry point.
 // Validates the drop, resolves the card effect, handles special types
 // (biome/place/end), applies carrot, caps/clamps stats.
-// Returns true if the drop was valid and processed.
-bool playCard(GameState& gameState, int row, int col, std::mt19937& rng);
+// Returns the CardEffect (check soundEffect to play SFX).
+// soundEffect is Sfx::None if the drop was invalid.
+CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng);
 
 // Check for passive monster attack from the row below.
 // Applies damage, ring-of-courage, spawns loot to replace the monster.

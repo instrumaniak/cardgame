@@ -54,7 +54,7 @@ struct CardEffect {
   int goldEarned;
   int shieldGained;
   std::string message;
-  Sfx soundEffect;
+  Sfx soundEffect = Sfx::None;
 };
 
 struct Button {

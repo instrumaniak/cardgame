@@ -14,35 +14,35 @@
 
 namespace game::logic {
 
-bool playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
+CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   auto& player = gameState.player;
   auto& board = gameState.board;
 
   if (board.empty()) {
-    return false;
+    return {};
   }
   if (row < 0 || row >= static_cast<int>(board.size())) {
-    return false;
+    return {};
   }
   if (col < 0 || col >= static_cast<int>(board[row].size())) {
-    return false;
+    return {};
   }
   if (row != gameState.currentRow) {
-    return false;
+    return {};
   }
   if (std::abs(col - gameState.currentCol) > 1) {
-    return false;
+    return {};
   }
 
   auto& slot = board[row][col];
   if (slot.consumed) {
-    return false;
+    return {};
   }
 
   const Card& card = slot.card;
 
   // Resolve card effect — handles Monster/Shield/Heal/Gold player mutation
-  resolveCard(card, player, player.inventory.items, rng);
+  CardEffect effect = resolveCard(card, player, player.inventory.items, rng);
 
   // Handle Item/Drop: add card to bag and check combos
   if (card.cardType == CardType::Item || card.cardType == CardType::Drop) {
@@ -79,16 +79,16 @@ bool playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   case CardType::Biome:
     gameState.currentLevel++;
     gameState.status = GameStatus::NotReady;
-    return true;
+    return effect;
   case CardType::Place:
     gameState.inChest = true;
     gameState.chestType = card.slug;
     gameState.status = GameStatus::NotReady;
-    return true;
+    return effect;
   case CardType::EndCard:
     gameState.status = GameStatus::Win;
     gameState.goldEarned = player.gold.amount;
-    return true;
+    return effect;
   default:
     break;
   }
@@ -96,7 +96,7 @@ bool playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   // Check for passive monster attack from the row below
   checkMonsterPlay(gameState, rng);
 
-  return true;
+  return effect;
 }
 
 void checkMonsterPlay(GameState& gameState, std::mt19937& rng) {

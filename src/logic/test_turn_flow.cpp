@@ -48,41 +48,51 @@ static void placeCard(GameState& gs, int row, int col, const Card& card) {
 TEST_CASE("playCard — validation") {
   std::mt19937 rng(42);
 
-  SUBCASE("Wrong row returns false") {
+  SUBCASE("Wrong row does not change state") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 1, card);
-    CHECK_FALSE(playCard(gs, 1, 1, rng));
+    CardEffect effect = playCard(gs, 1, 1, rng);
+    CHECK(effect.soundEffect == Sfx::None);
+    CHECK(gs.player.shield.value == 0);
+    CHECK_FALSE(gs.board[0][1].consumed);
   }
 
-  SUBCASE("Non-adjacent column returns false") {
+  SUBCASE("Non-adjacent column does not change state") {
     GameState gs = makeGame();
     gs.currentCol = 0;
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 2, card);
-    CHECK_FALSE(playCard(gs, 0, 2, rng)); // distance 2 from col 0
+    CardEffect effect = playCard(gs, 0, 2, rng);
+    CHECK(effect.soundEffect == Sfx::None);
+    CHECK(gs.player.shield.value == 0);
+    CHECK_FALSE(gs.board[0][2].consumed);
   }
 
   SUBCASE("Same column is valid (col == currentCol)") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Shield);
   }
 
   SUBCASE("Adjacent column is valid (col == currentCol + 1)") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 2, card);
-    CHECK(playCard(gs, 0, 2, rng));
+    CardEffect effect = playCard(gs, 0, 2, rng);
+    CHECK(effect.soundEffect == Sfx::Shield);
   }
 
-  SUBCASE("Consumed slot returns false") {
+  SUBCASE("Consumed slot does not change state") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 1, card);
     gs.board[0][1].consumed = true;
-    CHECK_FALSE(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::None);
+    CHECK(gs.player.shield.value == 0);
   }
 }
 
@@ -93,7 +103,8 @@ TEST_CASE("playCard — shield card") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Shield, 5, Cards::WoodenShield);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Shield);
     CHECK(gs.player.shield.value == 5);
     CHECK(gs.status == GameStatus::Ready);
     CHECK(gs.board[0][1].consumed);
@@ -108,7 +119,8 @@ TEST_CASE("playCard — heal card") {
     gs.player.health.current = 5;
     Card card = makeCard(CardType::Heal, 3, Cards::MinorHealingPotion);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Equip);
     CHECK(gs.player.health.current == 8);
   }
 
@@ -116,7 +128,7 @@ TEST_CASE("playCard — heal card") {
     GameState gs = makeGame(3, 18, 20);
     Card card = makeCard(CardType::Heal, 5, Cards::MinorHealingPotion);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    playCard(gs, 0, 1, rng);
     CHECK(gs.player.health.current == 20);
   }
 }
@@ -128,7 +140,8 @@ TEST_CASE("playCard — gold card") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Gold, 7, Cards::OneCoin);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Coins);
     CHECK(gs.player.gold.amount == 7);
   }
 }
@@ -140,7 +153,8 @@ TEST_CASE("playCard — monster card") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Monster, 3, Cards::Forest);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Hit);
     CHECK(gs.player.health.current == 17);
   }
 }
@@ -152,7 +166,8 @@ TEST_CASE("playCard — item card") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Item, 0, Cards::Apple);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Equip);
     CHECK(gs.player.inventory.items.size() == 1);
     CHECK(gs.player.inventory.items[0].slug == Cards::Apple);
   }
@@ -165,7 +180,8 @@ TEST_CASE("playCard — drop card") {
     GameState gs = makeGame();
     Card card = makeCard(CardType::Drop, 0, Cards::MonsterEgg);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.soundEffect == Sfx::Chest);
     CHECK(gs.player.inventory.items.size() == 1);
   }
 }
@@ -179,7 +195,7 @@ TEST_CASE("playCard — carrot effect") {
     gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::Carrot));
     Card card = makeCard(CardType::Shield, 0, Cards::WoodenShield);
     placeCard(gs, 0, 2, card); // move from col 1 to col 2
-    CHECK(playCard(gs, 0, 2, rng));
+    playCard(gs, 0, 2, rng);
     CHECK(gs.player.health.current == 11); // 10 + 1 carrot
   }
 
@@ -189,7 +205,7 @@ TEST_CASE("playCard — carrot effect") {
     gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::Carrot));
     Card card = makeCard(CardType::Shield, 0, Cards::WoodenShield);
     placeCard(gs, 0, 1, card); // stay at col 1
-    CHECK(playCard(gs, 0, 1, rng));
+    playCard(gs, 0, 1, rng);
     CHECK(gs.player.health.current == 10); // no carrot bonus
   }
 }
@@ -201,7 +217,7 @@ TEST_CASE("playCard — HP cap and clamp") {
     GameState gs = makeGame(3, 19, 20);
     Card card = makeCard(CardType::Heal, 5, Cards::MinorHealingPotion);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    playCard(gs, 0, 1, rng);
     CHECK(gs.player.health.current == 20);
   }
 
@@ -209,7 +225,7 @@ TEST_CASE("playCard — HP cap and clamp") {
     GameState gs = makeGame(3, 1, 20);
     Card card = makeCard(CardType::Monster, 5, Cards::Forest);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    playCard(gs, 0, 1, rng);
     CHECK(gs.player.health.current == 0);
   }
 
@@ -218,7 +234,7 @@ TEST_CASE("playCard — HP cap and clamp") {
     gs.player.shield.value = 0;
     Card card = makeCard(CardType::Monster, 5, Cards::Forest);
     placeCard(gs, 0, 1, card);
-    CHECK(playCard(gs, 0, 1, rng));
+    playCard(gs, 0, 1, rng);
     CHECK(gs.player.shield.value >= 0);
   }
 }
@@ -230,7 +246,8 @@ TEST_CASE("playCard — biome card transitions to NotReady") {
   Card card = makeCard(CardType::Biome, 0, Cards::Forest);
   placeCard(gs, 0, 1, card);
   int prevLevel = gs.currentLevel;
-  CHECK(playCard(gs, 0, 1, rng));
+  CardEffect effect = playCard(gs, 0, 1, rng);
+  CHECK(effect.soundEffect == Sfx::None);
   CHECK(gs.status == GameStatus::NotReady);
   CHECK(gs.currentLevel == prevLevel + 1);
 }
@@ -241,7 +258,8 @@ TEST_CASE("playCard — place card enters chest") {
   GameState gs = makeGame();
   Card card = makeCard(CardType::Place, 0, Cards::Chest);
   placeCard(gs, 0, 1, card);
-  CHECK(playCard(gs, 0, 1, rng));
+  CardEffect effect = playCard(gs, 0, 1, rng);
+  CHECK(effect.soundEffect == Sfx::Chest);
   CHECK(gs.status == GameStatus::NotReady);
   CHECK(gs.inChest);
   CHECK(gs.chestType == Cards::Chest);
@@ -254,7 +272,8 @@ TEST_CASE("playCard — end card triggers win") {
   gs.player.gold.amount = 100;
   Card card = makeCard(CardType::EndCard, 0, Cards::End);
   placeCard(gs, 0, 1, card);
-  CHECK(playCard(gs, 0, 1, rng));
+  CardEffect effect = playCard(gs, 0, 1, rng);
+  CHECK(effect.soundEffect == Sfx::Win);
   CHECK(gs.status == GameStatus::Win);
   CHECK(gs.goldEarned == 100);
 }
@@ -378,7 +397,7 @@ TEST_CASE("Full turn sequence — shield card then ready") {
   Card shield = makeCard(CardType::Shield, 4, Cards::WoodenShield);
   placeCard(gs, 0, 1, shield);
 
-  bool ok = playCard(gs, 0, 1, rng);
+  bool ok = playCard(gs, 0, 1, rng).soundEffect != Sfx::None;
   CHECK(ok);
   CHECK(gs.status == GameStatus::Ready); // no monster below → ready
   CHECK(gs.currentRow == 1);
@@ -432,7 +451,8 @@ TEST_CASE("Full turn sequence — egg combo triggers through playCard") {
   // Drop a 3rd egg
   Card egg = makeCard(CardType::Drop, 0, Cards::MonsterEgg);
   placeCard(gs, 0, 1, egg);
-  CHECK(playCard(gs, 0, 1, rng));
+  CardEffect effect = playCard(gs, 0, 1, rng);
+  CHECK(effect.soundEffect == Sfx::Chest);
 
   // Combo should have fired: 3 eggs → 1 omelette
   CHECK(gs.player.inventory.items.size() == 1);

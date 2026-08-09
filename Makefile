@@ -25,7 +25,8 @@ SRC       := src/main.cpp \
             src/logic/turn_flow.cpp \
             src/logic/combat.cpp \
             src/logic/card_effects.cpp \
-            src/data/game_data.cpp
+            src/data/game_data.cpp \
+            src/core/sfx.cpp
 OBJ       := $(patsubst src/%.cpp,build/%.o,$(SRC))
 TARGET    := build/cardgame
 
