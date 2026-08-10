@@ -117,7 +117,9 @@ void drawCard(
   // 5. Card value at bottom
   const char* valueText = TextFormat("%d", card.value);
   Vector2 valueSize = measureText(res, TextStyle::CardStat, valueText);
-  drawText(res, TextStyle::CardStat, valueText, x + (w - valueSize.x) / 2, y + h - 18, WHITE);
+  drawTextOutlined(
+    res, TextStyle::CardStat, valueText, x + (w - valueSize.x) / 2, y + h - 18, WHITE, BLACK, 1.0f
+  );
 }
 
 void drawCardBack(const ResourceManager& res, float x, float y, float w, float h) {

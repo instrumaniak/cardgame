@@ -272,7 +272,7 @@ tasks:
     critical: false
   T034:
     name: Visual Fixes
-    status: pending
+    status: done
     depends: ~
     phase: 6
     critical: false

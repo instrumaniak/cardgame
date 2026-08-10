@@ -15,6 +15,7 @@ class HomeScreen : public Screen {
   int _selectedIndex = -1;
   Button _startButton;
   data::HeroRegistry _heroReg;
+  float _pulseTime = 0.0f;
 
 public:
   ScreenID id() const override;
@@ -23,6 +24,7 @@ public:
   void draw() override;
 
 private:
+  void recalcLayout();
   void buildHeroGrid();
   void handleClick(Vector2 mousePos);
 };

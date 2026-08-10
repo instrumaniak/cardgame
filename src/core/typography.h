@@ -10,15 +10,27 @@ class ResourceManager;
 namespace render {
 
 enum class TextStyle {
-  Title,    // PearSoda 64px — end-game titles
-  Heading,  // Zepto 24px — subtitles, section headers
-  Body,     // Zepto 16px — default text
-  CardStat, // PearSoda 32px — card values, hero stats
-  Label,    // Zepto 12px — small UI text
+  Title,     // PearSoda 64px — end-game titles
+  HomeTitle, // PearSoda 32px — home screen title
+  Heading,   // Zepto 24px — subtitles, section headers
+  Body,      // Zepto 16px — default text
+  CardStat,  // PearSoda 32px — card values, hero stats
+  Label,     // Zepto 12px — small UI text
 };
 
 void drawText(
   const ResourceManager& res, TextStyle style, const char* text, float x, float y, Color color
+);
+
+void drawTextOutlined(
+  const ResourceManager& res,
+  TextStyle style,
+  const char* text,
+  float x,
+  float y,
+  Color fillColor,
+  Color outlineColor,
+  float outlineThickness = 1.0f
 );
 
 Vector2 measureText(const ResourceManager& res, TextStyle style, const char* text);

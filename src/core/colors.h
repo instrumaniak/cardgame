@@ -9,9 +9,20 @@ namespace game::Colors {
 inline constexpr Color MonsterBg = {83, 66, 141, 255}; // #53428d
 inline constexpr Color HealBg = {217, 71, 67, 255};    // #d94743
 inline constexpr Color ShieldBg = {97, 97, 97, 255};   // #616161
-inline constexpr Color GoldBg = {251, 192, 45, 255};   // #fbc02d
+inline constexpr Color GoldBg = {210, 185, 149, 255};  // #d2b995 — unified gold
 inline constexpr Color DarkBg = {30, 30, 40, 255};     // Item/Drop/Biome + card-back
 inline constexpr Color PlaceBg = {243, 209, 159, 255}; // #f3d19f
 inline constexpr Color EndCardBg = {255, 215, 0, 255}; // gold glow
+
+// UI palette (original web build)
+inline constexpr Color MenuBg = {39, 38, 32, 255};            // #272620 — menu bar
+inline constexpr Color HomeBg = {43, 42, 36, 255};            // #2b2a24 — home background
+inline constexpr Color BodyGold = {210, 185, 149, 255};       // #d2b995 — primary gold
+inline constexpr Color ButtonGold = {180, 158, 126, 255};     // #b49e7e — button default
+inline constexpr Color ButtonText = {43, 42, 36, 255};        // #2b2a24 — button text
+inline constexpr Color CardFront = {244, 227, 203, 255};      // #f4e3cb — card cream
+inline constexpr Color UnlockOverlay = {43, 42, 36, 191};     // rgba(43,42,36,0.75)
+inline constexpr Color DescriptionText = {129, 112, 86, 255}; // #817056
+inline constexpr Color DefeatRed = {200, 60, 60, 255};        // #c83c3c — defeat title
 
 } // namespace game::Colors

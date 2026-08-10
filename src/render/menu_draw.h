@@ -8,13 +8,17 @@
 
 namespace game::render {
 
-void drawTitle(const ResourceManager& res, float screenWidth);
+void drawMenuBar(const ResourceManager& res, float screenWidth);
+
+void drawHomeTitle(const ResourceManager& res, float screenWidth);
+
+void drawDropCard(const ResourceManager& res, float pulseTime, float screenWidth, float y);
 
 void drawHeroGrid(
   const ResourceManager& res,
   const std::vector<Hero>& heroes,
   const Account& account,
-  float x,
+  float screenWidth,
   float y,
   int selectedIndex
 );

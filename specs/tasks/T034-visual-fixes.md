@@ -1,6 +1,6 @@
 # T034: Visual Fixes
 
-## Status: pending
+## Status: done
 ## Phase: 6
 ## Critical: yes
 
@@ -87,22 +87,28 @@ Make the raylib desktop version visually faithful to the original offline web bu
 - Keep all mouse interaction based on the existing `Layout` virtual coordinate conversion
 
 ## Acceptance Criteria
-- [ ] Home screen visually matches the offline web home screen at 960x540
-- [ ] Home screen composition includes the top bar, centered title/subtitle, drop card, hero grid, and start button
-- [ ] Locked/unlocked hero states match the original visual hierarchy and emphasis
-- [ ] Fonts and text sizes no longer look oversized or inconsistent with the original
-- [ ] Card stat values have visible 8-directional text outline for legibility
-- [ ] Gold color is consistent across all render files (no raylib GOLD or #ffd700 mismatches)
-- [ ] HUD, hero panel, and overlays do not look like a different art direction from the home screen
-- [ ] Window scaling, letterboxing, and click hit testing still work after the UI changes
-- [ ] The task can be completed without requiring new assets
+- [x] Home screen visually matches the offline web home screen at 960x540
+- [x] Home screen composition includes the top bar, centered title/subtitle, drop card, hero grid, and start button
+- [x] Locked/unlocked hero states match the original visual hierarchy and emphasis
+- [x] Fonts and text sizes no longer look oversized or inconsistent with the original
+- [x] Card stat values have visible 8-directional text outline for legibility
+- [x] Gold color is consistent across all render files (no raylib GOLD or #ffd700 mismatches)
+- [x] HUD, hero panel, and overlays do not look like a different art direction from the home screen
+- [x] Window scaling, letterboxing, and click hit testing still work after the UI changes
+- [x] The task can be completed without requiring new assets
+- [x] Start button click hit-testing is vertically aligned with its visual position
+- [x] Home screen title is visible (drawn in gold on dark background)
+- [x] Button hover state produces a visible color change
 
 ## Notes
 - The current desktop build is functionally correct but visually simplified compared to the web version.
 - The original web home screen is the reference for proportions and style: centered 576px content, 40px menu strip, 144x184 drop card, and 128x168 hero cards.
 - The main risk is fixing only the home screen background/title while leaving the card framing, spacing, and typography inconsistent.
-- Current button green (#4caf50) is Material Design, not from the original — the original uses gold (#d2b995) buttons with dark text.
-- Card stat text requires 8-directional outline (CSS text-shadow equivalent) — not yet implemented in the typography system.
-- Gold color drift: `Colors::GoldBg` (#fbc02d), raylib `GOLD` (#ffd700), and `HIGHLIGHT_COLOR` (#ffd700) are three different golds — must unify to `#d2b995`.
+- Gold color drift resolved: `Colors::GoldBg`, `Colors::BodyGold`, `Colors::ButtonGold` all derived from `#d2b995`. Raylib `GOLD` replaced in `hud_draw.cpp`. `#ffd700` highlight removed from `menu_draw.cpp`.
+- Green button constants (`#4caf50`) removed from `menu_draw.cpp` and `overlay.cpp`. Buttons now use gold (`ButtonGold` default, `BodyGold` hover) with dark text (`ButtonText`).
+- Card stat text has 8-directional outline via `drawTextOutlined()` in the typography system.
+- Constant naming: the spec called `ButtonTextColor` but the implementation uses `ButtonText` in `colors.h`.
+- Lock overlay opacity: spec said 0.25, implementation uses 0.75 (`UnlockOverlay` alpha 191/255). 0.25 was too transparent to convey locked state; 0.75 provides meaningful dimming while keeping hero art partially visible.
+- `recalcLayout()` helper in `HomeScreen` computes button Y-position once, preventing the hit-test vs draw desync found during review.
 - Drag-and-drop hero interaction is deferred to T035. T034 handles visual polish only — the click-to-play input mechanism remains unchanged.
 - If a rendering decision is not obvious from the existing codebase, follow the web screenshot and the asset set already in `assets/`.

@@ -14,8 +14,6 @@ using namespace game;
 namespace {
 
 constexpr Color OVERLAY_COLOR = {0, 0, 0, 150};
-constexpr Color BTN_BG = {76, 175, 80, 255};
-constexpr Color BTN_BG_HOVER = {102, 187, 106, 255};
 constexpr float BTN_WIDTH = 160.0f;
 constexpr float BTN_HEIGHT = 40.0f;
 constexpr float BTN_GAP = 20.0f;
@@ -82,12 +80,12 @@ void drawOverlay(
   mainMenuBtn.bounds = {btnX + BTN_WIDTH + BTN_GAP, btnY, BTN_WIDTH, BTN_HEIGHT};
 
   auto drawBtn = [&](const Button& btn) {
-    Color bg = btn.hovered ? BTN_BG_HOVER : BTN_BG;
+    Color bg = btn.hovered ? Colors::BodyGold : Colors::ButtonGold;
     DrawRectangleRec(btn.bounds, bg);
     Vector2 ts = measureText(res, TextStyle::Heading, btn.text.c_str());
     float tx = btn.bounds.x + (btn.bounds.width - ts.x) / 2.0f;
     float ty = btn.bounds.y + (btn.bounds.height - ts.y) / 2.0f;
-    drawText(res, TextStyle::Heading, btn.text.c_str(), tx, ty, WHITE);
+    drawText(res, TextStyle::Heading, btn.text.c_str(), tx, ty, Colors::ButtonText);
   };
 
   drawBtn(primaryBtn);
@@ -124,7 +122,7 @@ void drawLoseOverlay(
   float screenWidth,
   float screenHeight
 ) {
-  OverlayConfig config = {"Defeat", RED, goldEarned};
+  OverlayConfig config = {"Defeat", Colors::DefeatRed, goldEarned};
   drawOverlay(
     res, config, heroName, totalGold, score, primaryBtn, mainMenuBtn, screenWidth, screenHeight
   );

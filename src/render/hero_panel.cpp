@@ -66,6 +66,21 @@ void drawHeroPanel(
     DrawTexturePro(cardsTex, srcRect, destRect, {0, 0}, 0.0f, WHITE);
   }
 
+  // Hero-frame overlay
+  if (res.hasTex(std::string(TexKeys::HeroFrame))) {
+    const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
+    Rectangle srcRect = {
+      0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
+    };
+    Rectangle destRect = {
+      x + HERO_ART_X_OFFSET,
+      cursorY,
+      static_cast<float>(CARD_WIDTH),
+      static_cast<float>(CARD_HEIGHT)
+    };
+    DrawTexturePro(frameTex, srcRect, destRect, {0, 0}, 0.0f, WHITE);
+  }
+
   cursorY += CARD_HEIGHT + SECTION_GAP;
 
   // Hero name

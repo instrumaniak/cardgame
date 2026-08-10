@@ -2,6 +2,7 @@
 
 #include "render/hud_draw.h"
 
+#include "core/colors.h"
 #include "core/constants.h"
 #include "core/entities.h"
 #include "core/typography.h"
@@ -49,7 +50,7 @@ void drawHud(
   Vector2 goldSize = measureText(res, TextStyle::Body, goldText);
   float goldX = static_cast<float>(DESIGN_WIDTH) - goldSize.x - HUD_PADDING + shakeX;
   float goldY = HUD_PADDING + shakeY;
-  drawText(res, TextStyle::Body, goldText, goldX, goldY, GOLD);
+  drawText(res, TextStyle::Body, goldText, goldX, goldY, Colors::BodyGold);
 }
 
 } // namespace game::render

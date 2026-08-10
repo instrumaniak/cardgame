@@ -1,6 +1,7 @@
 // src/screens/home_screen.cpp — Home screen implementation
 #include "screens/home_screen.h"
 
+#include "core/colors.h"
 #include "core/constants.h"
 #include "data/game_data.h"
 #include "input/input.h"
@@ -42,7 +43,6 @@ ScreenID HomeScreen::id() const {
 }
 
 void HomeScreen::onEnter() {
-  // Load saved account or create default
   std::ifstream file("save.json");
   if (file.is_open()) {
     std::stringstream ss;
@@ -55,20 +55,26 @@ void HomeScreen::onEnter() {
   _heroReg.loadFromJson(data::readFile("assets/data/heroes.json"));
 
   _selectedIndex = -1;
+  _pulseTime = 0.0f;
 
   buildHeroGrid();
+  recalcLayout();
+}
 
+void HomeScreen::recalcLayout() {
+  float dropY = MENU_BAR_H + 60.0f;
+  float heroGridY = dropY + DROP_CARD_H + 16.0f;
   float btnX = (DESIGN_WIDTH - START_BTN_W) / 2.0f;
-  float btnY = HERO_GRID_Y + HERO_GRID_ROWS * (HERO_CARD_H + HERO_GRID_GAP) + 20.0f;
-  _startButton = Button{{btnX, btnY, START_BTN_W, START_BTN_H}, "Start Game", false, ""};
+  float btnY = heroGridY + HERO_GRID_ROWS * (HOME_HERO_CARD_H + HERO_GRID_GAP) + 20.0f;
+  _startButton.bounds = {btnX, btnY, START_BTN_W, START_BTN_H};
 }
 
 void HomeScreen::update(float dt) {
-  (void)dt;
-
   if (!_layout) {
     return;
   }
+
+  _pulseTime += dt;
 
   Vector2 mousePos = virtualMousePosition(*_layout);
 
@@ -84,10 +90,17 @@ void HomeScreen::draw() {
     return;
   }
 
-  ClearBackground(BLACK);
+  ClearBackground(Colors::HomeBg);
 
-  render::drawTitle(*_res, DESIGN_WIDTH);
-  render::drawHeroGrid(*_res, _heroes, _account, 0, HERO_GRID_Y, _selectedIndex);
+  render::drawMenuBar(*_res, DESIGN_WIDTH);
+  render::drawHomeTitle(*_res, DESIGN_WIDTH);
+
+  float dropY = MENU_BAR_H + 60.0f;
+  render::drawDropCard(*_res, _pulseTime, DESIGN_WIDTH, dropY);
+
+  float heroGridY = dropY + DROP_CARD_H + 16.0f;
+  render::drawHeroGrid(*_res, _heroes, _account, DESIGN_WIDTH, heroGridY, _selectedIndex);
+
   render::drawStartButton(*_res, _startButton);
   render::drawGoldDisplay(*_res, _account.gold);
 }
@@ -122,7 +135,10 @@ void HomeScreen::handleClick(Vector2 mousePos) {
     return;
   }
 
-  float totalW = HERO_GRID_COLS * HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
+  float dropY = MENU_BAR_H + 60.0f;
+  float heroGridY = dropY + DROP_CARD_H + 16.0f;
+
+  float totalW = HERO_GRID_COLS * HOME_HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
   float startX = (DESIGN_WIDTH - totalW) / 2.0f;
 
   for (int i = 0; i < HERO_GRID_ROWS * HERO_GRID_COLS; ++i) {
@@ -133,14 +149,13 @@ void HomeScreen::handleClick(Vector2 mousePos) {
     int col = i % HERO_GRID_COLS;
     int row = i / HERO_GRID_COLS;
 
-    float cardX = startX + col * (HERO_CARD_W + HERO_GRID_GAP);
-    float cardY = HERO_GRID_Y + row * (HERO_CARD_H + HERO_GRID_GAP);
+    float cardX = startX + col * (HOME_HERO_CARD_W + HERO_GRID_GAP);
+    float cardY = heroGridY + row * (HOME_HERO_CARD_H + HERO_GRID_GAP);
 
-    Rectangle cardRect = {cardX, cardY, HERO_CARD_W, HERO_CARD_H};
+    Rectangle cardRect = {cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H};
 
     if (CheckCollisionPointRec(mousePos, cardRect)) {
       if (_heroes[i].locked) {
-        // Find matching HeroSave and attempt unlock
         for (auto& save : _account.heroes) {
           if (save.slug == _heroes[i].slug) {
             if (logic::unlockHero(save, _account)) {
