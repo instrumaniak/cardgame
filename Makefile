@@ -26,6 +26,7 @@ SRC       := src/main.cpp \
             src/logic/combat.cpp \
             src/logic/card_effects.cpp \
             src/data/game_data.cpp \
+            src/anim/anim.cpp \
             src/core/sfx.cpp
 OBJ       := $(patsubst src/%.cpp,build/%.o,$(SRC))
 TARGET    := build/cardgame
@@ -35,6 +36,7 @@ TEST_CXXFLAGS := -std=c++17 -Wall -Wextra -g -O0 -I vendor/raylib -I src
 TEST_SRC      := src/test_main.cpp
 TEST_LOGIC_SRC := $(wildcard src/logic/*.cpp)
 TEST_DATA_SRC := $(wildcard src/data/*.cpp)
+TEST_ANIM_SRC := $(wildcard src/anim/*.cpp)
 TEST_TARGET   := build/run_tests
 
 all: $(TARGET)
@@ -58,7 +60,7 @@ debug: $(TARGET)
 test: $(TEST_TARGET)
 	./$(TEST_TARGET)
 
-$(TEST_TARGET): $(TEST_SRC) $(TEST_LOGIC_SRC) $(TEST_DATA_SRC) | build
+$(TEST_TARGET): $(TEST_SRC) $(TEST_LOGIC_SRC) $(TEST_DATA_SRC) $(TEST_ANIM_SRC) | build
 	$(CXX) $(TEST_CXXFLAGS) -o $@ $^ -lm
 
 clean:
