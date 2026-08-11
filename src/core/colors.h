@@ -24,5 +24,6 @@ inline constexpr Color CardFront = {244, 227, 203, 255};      // #f4e3cb — car
 inline constexpr Color UnlockOverlay = {43, 42, 36, 191};     // rgba(43,42,36,0.75)
 inline constexpr Color DescriptionText = {129, 112, 86, 255}; // #817056
 inline constexpr Color DefeatRed = {200, 60, 60, 255};        // #c83c3c — defeat title
+inline constexpr Color DropHighlight = {232, 143, 40, 255};   // #e88f28 — drop target overlay
 
 } // namespace game::Colors

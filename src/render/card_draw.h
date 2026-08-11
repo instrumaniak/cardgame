@@ -7,7 +7,14 @@
 namespace game::render {
 
 void drawCard(
-  const ResourceManager& res, const Card& card, float x, float y, float w, float h, bool revealed
+  const ResourceManager& res,
+  const Card& card,
+  float x,
+  float y,
+  float w,
+  float h,
+  bool revealed,
+  float opacity = 1.0f
 );
 void drawCardBack(const ResourceManager& res, float x, float y, float w, float h);
 

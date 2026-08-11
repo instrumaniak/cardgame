@@ -54,7 +54,14 @@ void drawHomeTitle(const ResourceManager& res, float screenWidth) {
   drawText(res, TextStyle::Label, subtitle, subX, subY, Colors::DescriptionText);
 }
 
-void drawDropCard(const ResourceManager& res, float pulseTime, float screenWidth, float y) {
+void drawDropCard(
+  const ResourceManager& res,
+  float pulseTime,
+  float screenWidth,
+  float y,
+  const Hero* selectedHero,
+  bool isDragHover
+) {
   float pulse = 1.0f - 0.1f * fabsf(sinf(pulseTime * 3.14159f / 1.5f));
 
   float dropW = DROP_CARD_W * pulse;
@@ -65,28 +72,72 @@ void drawDropCard(const ResourceManager& res, float pulseTime, float screenWidth
   // Card background
   DrawRectangleRec({dropX, dropY, dropW, dropH}, Colors::DarkBg);
 
-  // Card sprite (first card in cards.png as placeholder)
-  if (res.hasTex(std::string(TexKeys::Cards))) {
-    const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
-    Rectangle srcRect = {0, 0, static_cast<float>(CARD_WIDTH), static_cast<float>(CARD_HEIGHT)};
+  if (selectedHero) {
+    // Draw selected hero art in the drop slot
+    if (res.hasTex(std::string(TexKeys::Cards))) {
+      const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
+      Rectangle srcRect = {
+        static_cast<float>(selectedHero->spriteX),
+        static_cast<float>(selectedHero->spriteY),
+        static_cast<float>(CARD_WIDTH),
+        static_cast<float>(CARD_HEIGHT)
+      };
 
-    float spriteW = dropW - DROP_CARD_ART_MARGIN * 2;
-    float spriteH = dropH - DROP_CARD_ART_MARGIN * 2;
-    float spriteX = dropX + DROP_CARD_ART_MARGIN;
-    float spriteY = dropY + DROP_CARD_ART_MARGIN;
+      float spriteW = dropW - DROP_CARD_ART_MARGIN * 2;
+      float spriteH = dropH - DROP_CARD_ART_MARGIN * 2;
+      float spriteX = dropX + DROP_CARD_ART_MARGIN;
+      float spriteY = dropY + DROP_CARD_ART_MARGIN;
 
-    Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
-    DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+      Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
+      DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    }
+
+    // Hero-frame overlay
+    if (res.hasTex(std::string(TexKeys::HeroFrame))) {
+      const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
+      Rectangle srcRect = {
+        0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
+      };
+      Rectangle dstRect = {dropX, dropY, dropW, dropH};
+      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    }
+
+    // Hero name at bottom of drop card
+    Vector2 nameSize = measureText(res, TextStyle::Label, selectedHero->name.c_str());
+    float nameX = dropX + (dropW - nameSize.x) / 2.0f;
+    float nameY = dropY + dropH - 18.0f;
+    drawTextOutlined(
+      res, TextStyle::Label, selectedHero->name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f
+    );
+  } else {
+    // Placeholder card sprite (first card in cards.png)
+    if (res.hasTex(std::string(TexKeys::Cards))) {
+      const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
+      Rectangle srcRect = {0, 0, static_cast<float>(CARD_WIDTH), static_cast<float>(CARD_HEIGHT)};
+
+      float spriteW = dropW - DROP_CARD_ART_MARGIN * 2;
+      float spriteH = dropH - DROP_CARD_ART_MARGIN * 2;
+      float spriteX = dropX + DROP_CARD_ART_MARGIN;
+      float spriteY = dropY + DROP_CARD_ART_MARGIN;
+
+      Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
+      DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    }
+
+    // Frame overlay
+    if (res.hasTex(std::string(TexKeys::HeroFrame))) {
+      const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
+      Rectangle srcRect = {
+        0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
+      };
+      Rectangle dstRect = {dropX, dropY, dropW, dropH};
+      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    }
   }
 
-  // Frame overlay
-  if (res.hasTex(std::string(TexKeys::HeroFrame))) {
-    const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
-    Rectangle srcRect = {
-      0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
-    };
-    Rectangle dstRect = {dropX, dropY, dropW, dropH};
-    DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+  // Drag-hover highlight (orange overlay, drawn last so it stays visible)
+  if (isDragHover) {
+    DrawRectangleRec({dropX, dropY, dropW, dropH}, Fade(Colors::DropHighlight, 0.35f));
   }
 }
 
@@ -96,7 +147,8 @@ void drawHeroGrid(
   const Account& account,
   float screenWidth,
   float y,
-  int selectedIndex
+  int selectedIndex,
+  int draggedIndex
 ) {
   (void)account;
 
@@ -116,9 +168,11 @@ void drawHeroGrid(
 
     bool isLocked = hero.locked;
     bool isSelected = (i == selectedIndex);
+    bool isDragged = (i == draggedIndex);
 
     // Card background
-    DrawRectangleRec({cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H}, Colors::DarkBg);
+    Color bgColor = isDragged ? Fade(Colors::DarkBg, 0.5f) : Colors::DarkBg;
+    DrawRectangleRec({cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H}, bgColor);
 
     // Hero sprite from cards.png
     if (res.hasTex(std::string(TexKeys::Cards))) {
@@ -136,7 +190,8 @@ void drawHeroGrid(
       float spriteY = cardY + HERO_ART_MARGIN;
 
       Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
-      DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+      Color tint = isDragged ? Fade(WHITE, 0.4f) : WHITE;
+      DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
     }
 
     // Hero-frame overlay
@@ -146,7 +201,8 @@ void drawHeroGrid(
         0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
       };
       Rectangle dstRect = {cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H};
-      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+      Color tint = isDragged ? Fade(WHITE, 0.4f) : WHITE;
+      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
     }
 
     // Hero name at bottom
@@ -178,7 +234,7 @@ void drawHeroGrid(
     }
 
     // Selected highlight border
-    if (isSelected && !isLocked) {
+    if (isSelected && !isLocked && !isDragged) {
       DrawRectangleLinesEx(
         {cardX - HIGHLIGHT_BORDER,
          cardY - HIGHLIGHT_BORDER,
@@ -208,6 +264,58 @@ void drawGoldDisplay(const ResourceManager& res, int gold) {
   float x = static_cast<float>(DESIGN_WIDTH) - size.x - 16.0f;
   float y = 16.0f;
   drawText(res, TextStyle::Body, goldText, x, y, Colors::BodyGold);
+}
+
+void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position) {
+  float scale = HERO_DRAG_SCALE;
+  float cardW = HOME_HERO_CARD_W;
+  float cardH = HOME_HERO_CARD_H;
+  float drawW = cardW * scale;
+  float drawH = cardH * scale;
+  float drawX = position.x - drawW / 2.0f;
+  float drawY = position.y - drawH / 2.0f;
+
+  // Drop shadow
+  DrawRectangleRec({drawX + 8.0f, drawY + 8.0f, drawW, drawH}, Fade(BLACK, 0.3f));
+
+  // Card background
+  DrawRectangleRec({drawX, drawY, drawW, drawH}, Colors::CardFront);
+
+  // Hero sprite from cards.png
+  if (res.hasTex(std::string(TexKeys::Cards))) {
+    const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
+    Rectangle srcRect = {
+      static_cast<float>(hero.spriteX),
+      static_cast<float>(hero.spriteY),
+      static_cast<float>(CARD_WIDTH),
+      static_cast<float>(CARD_HEIGHT)
+    };
+
+    float margin = HERO_ART_MARGIN;
+    float spriteAreaW = drawW - margin * 2;
+    float spriteAreaH = drawH - margin * 2;
+    float spriteScale = spriteAreaW / static_cast<float>(CARD_WIDTH);
+    if (spriteAreaH / static_cast<float>(CARD_HEIGHT) < spriteScale) {
+      spriteScale = spriteAreaH / static_cast<float>(CARD_HEIGHT);
+    }
+    float sprW = static_cast<float>(CARD_WIDTH) * spriteScale;
+    float sprH = static_cast<float>(CARD_HEIGHT) * spriteScale;
+    float sprX = drawX + (drawW - sprW) / 2.0f;
+    float sprY = drawY + (drawH - sprH) / 2.0f;
+
+    Rectangle dstRect = {sprX, sprY, sprW, sprH};
+    DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+  }
+
+  // Hero-frame overlay
+  if (res.hasTex(std::string(TexKeys::HeroFrame))) {
+    const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
+    Rectangle srcRect = {
+      0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
+    };
+    Rectangle dstRect = {drawX, drawY, drawW, drawH};
+    DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+  }
 }
 
 } // namespace game::render

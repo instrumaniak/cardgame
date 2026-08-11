@@ -2,8 +2,16 @@
 
 namespace game {
 
+namespace {
+DragState s_dragState;
+} // anonymous namespace
+
 Vector2 virtualMousePosition(const Layout& layout) {
   return layout.screenToVirtual(GetMousePosition());
+}
+
+DragState& getDragState() {
+  return s_dragState;
 }
 
 void handleGlobalInput() {

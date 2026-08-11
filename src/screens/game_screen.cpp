@@ -1,6 +1,7 @@
 // src/screens/game_screen.cpp — Game screen implementation
 #include "screens/game_screen.h"
 
+#include "anim/easing.h"
 #include "core/constants.h"
 #include "core/sfx.h"
 #include "core/slugs.h"
@@ -13,6 +14,8 @@
 #include "logic/turn_flow.h"
 #include "raylib.h"
 #include "render/board_draw.h"
+#include "render/card_draw.h"
+#include "render/hero_draw.h"
 #include "render/hero_panel.h"
 #include "render/hud_draw.h"
 #include "screens/lose_screen.h"
@@ -56,6 +59,10 @@ void GameScreen::onEnter() {
 
   _delayTimer = 0.0f;
   _isDelaying = false;
+  _dragging = false;
+  _snapping = false;
+  _cardDying = false;
+  _monsterAttacking = false;
 
   initGameState();
 }
@@ -116,6 +123,14 @@ void GameScreen::generateBoard() {
   _game.status = GameStatus::Ready;
 }
 
+float GameScreen::heroBoardX() const {
+  return BOARD_X + _game.currentCol * (static_cast<float>(CARD_WIDTH) + CARD_GAP);
+}
+
+float GameScreen::heroBoardY() const {
+  return BOARD_Y;
+}
+
 void GameScreen::update(float dt) {
   if (!_layout) {
     return;
@@ -136,6 +151,15 @@ void GameScreen::update(float dt) {
 
   if (_isDelaying) {
     updateDelay(dt);
+    if (_cardDying) {
+      updateDeath(dt);
+    }
+    if (_monsterAttacking) {
+      updateAttack(dt);
+    }
+    if (_snapping) {
+      updateSnap(dt);
+    }
     return;
   }
 
@@ -151,15 +175,21 @@ void GameScreen::update(float dt) {
   case GameStatus::Ready: {
     Vector2 mousePos = virtualMousePosition(*_layout);
 
-    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-      handleClick(mousePos);
+    if (_dragging) {
+      handleDragMove(mousePos);
+      if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+        handleDragEnd(mousePos);
+      }
+    } else {
+      if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        handleDragStart(mousePos);
+      }
     }
     break;
   }
 
   case GameStatus::HeroDrop:
   case GameStatus::MonsterAttack:
-    _game.status = GameStatus::Ready;
     break;
 
   case GameStatus::Win:
@@ -180,43 +210,178 @@ void GameScreen::update(float dt) {
   }
 }
 
+void GameScreen::handleDragStart(Vector2 mousePos) {
+  if (_game.status != GameStatus::Ready) {
+    return;
+  }
+
+  float hx = heroBoardX();
+  float hy = heroBoardY();
+  float slotW = static_cast<float>(CARD_WIDTH);
+  float slotH = static_cast<float>(CARD_HEIGHT);
+
+  Rectangle heroRect = {
+    hx - CLICK_PAD, hy - CLICK_PAD, slotW + CLICK_PAD * 2, slotH + CLICK_PAD * 2
+  };
+
+  if (CheckCollisionPointRec(mousePos, heroRect)) {
+    _dragging = true;
+    _dragOffset = {mousePos.x - hx - slotW / 2.0f, mousePos.y - hy - slotH / 2.0f};
+    _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
+    _hoveredCol = -1;
+    _hoverValid = false;
+
+    auto& drag = getDragState();
+    drag.active = true;
+    drag.offset = _dragOffset;
+    drag.position = _dragPosition;
+    drag.hoveredCol = -1;
+    drag.hoverValid = false;
+
+    if (_res) {
+      playSfx(*_res, Sfx::DealCard);
+    }
+  }
+}
+
+void GameScreen::handleDragMove(Vector2 mousePos) {
+  _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
+
+  auto& drag = getDragState();
+  drag.position = _dragPosition;
+
+  float heroCenterX = _dragPosition.x;
+  float heroCenterY = _dragPosition.y;
+
+  _hoveredCol = -1;
+  _hoverValid = false;
+
+  float slotW = static_cast<float>(CARD_WIDTH);
+  float slotH = static_cast<float>(CARD_HEIGHT);
+
+  for (int col = 0; col < SLOTS_PER_ROW; ++col) {
+    float cardX = BOARD_X + col * (slotW + CARD_GAP);
+    float cardY = BOARD_Y;
+
+    if (
+      heroCenterX >= cardX && heroCenterX <= cardX + slotW && heroCenterY >= cardY &&
+      heroCenterY <= cardY + slotH
+    ) {
+      _hoveredCol = col;
+
+      int row = _game.currentRow;
+      if (col < static_cast<int>(_game.board[row].size())) {
+        const CardSlot& slot = _game.board[row][col];
+        int colDist = std::abs(col - _game.currentCol);
+        _hoverValid = !slot.consumed && colDist <= 1;
+      }
+      break;
+    }
+  }
+
+  drag.hoveredCol = _hoveredCol;
+  drag.hoverValid = _hoverValid;
+}
+
+void GameScreen::handleDragEnd(Vector2 /*mousePos*/) {
+  auto& drag = getDragState();
+
+  if (_hoverValid && _hoveredCol >= 0) {
+    int row = _game.currentRow;
+    int col = _hoveredCol;
+
+    // Capture state before playCard() advances the turn
+    const CardSlot& slot = _game.board[row][col];
+    _dyingCard = slot.card;
+
+    bool monsterBelow = false;
+    if (
+      row + 1 < static_cast<int>(_game.board.size()) &&
+      col < static_cast<int>(_game.board[row + 1].size())
+    ) {
+      const CardSlot& nextSlot = _game.board[row + 1][col];
+      monsterBelow = !nextSlot.consumed && nextSlot.card.cardType == CardType::Monster;
+      if (monsterBelow) {
+        _attackingCard = nextSlot.card;
+      }
+    }
+
+    CardEffect effect = logic::playCard(_game, row, col, _rng);
+    if (effect.soundEffect != Sfx::None) {
+      playSfx(*_res, effect.soundEffect);
+    }
+
+    // Start snap animation toward the hero's resting position
+    _snapping = true;
+    _snapStart = _dragPosition;
+    _snapEnd = {
+      heroBoardX() + static_cast<float>(CARD_WIDTH) / 2.0f,
+      heroBoardY() + static_cast<float>(CARD_HEIGHT) / 2.0f
+    };
+    _snapTimer = 0.0f;
+
+    // Start death animation for the played card
+    _cardDying = true;
+    _dyingRow = row;
+    _dyingCol = col;
+    _deathTimer = 0.0f;
+
+    // Start monster attack animation if a monster was below
+    if (monsterBelow) {
+      _monsterAttacking = true;
+      _attackingRow = row;
+      _attackingCol = col;
+      _attackTimer = 0.0f;
+      _isDelaying = true;
+      _delayTimer = DEATH_DURATION + ATTACK_DURATION;
+    } else {
+      _isDelaying = true;
+      _delayTimer = DEATH_DURATION;
+    }
+  }
+
+  _dragging = false;
+  _hoveredCol = -1;
+  _hoverValid = false;
+
+  drag.active = false;
+  drag.hoveredCol = -1;
+  drag.hoverValid = false;
+}
+
 void GameScreen::updateDelay(float dt) {
   _delayTimer -= dt;
   if (_delayTimer <= 0.0f) {
     _isDelaying = false;
+    _cardDying = false;
+    _monsterAttacking = false;
   }
 }
 
-void GameScreen::handleClick(Vector2 mousePos) {
-  float slotW = static_cast<float>(CARD_WIDTH);
-  float slotH = static_cast<float>(CARD_HEIGHT);
+void GameScreen::updateSnap(float dt) {
+  _snapTimer += dt;
+  float t = std::min(_snapTimer / SNAP_DURATION, 1.0f);
+  t = anim::easeOut(t);
 
-  float rowY = BOARD_Y;
+  _dragPosition.x = anim::lerp(_snapStart.x, _snapEnd.x, t);
+  _dragPosition.y = anim::lerp(_snapStart.y, _snapEnd.y, t);
 
-  for (int row = 0; row < static_cast<int>(_game.board.size()); ++row) {
-    if (row < _game.currentRow || row >= _game.currentRow + 3) {
-      rowY += static_cast<float>(ROW_HEIGHT);
-      continue;
-    }
+  auto& drag = getDragState();
+  drag.position = _dragPosition;
 
-    for (int col = 0; col < static_cast<int>(_game.board[row].size()); ++col) {
-      float cardX = BOARD_X + col * (slotW + CARD_GAP);
-
-      Rectangle cardRect = {
-        cardX - CLICK_PAD, rowY - CLICK_PAD, slotW + CLICK_PAD * 2, slotH + CLICK_PAD * 2
-      };
-
-      if (CheckCollisionPointRec(mousePos, cardRect)) {
-        CardEffect effect = logic::playCard(_game, row, col, _rng);
-        if (effect.soundEffect != Sfx::None) {
-          playSfx(*_res, effect.soundEffect);
-        }
-        return;
-      }
-    }
-
-    rowY += static_cast<float>(ROW_HEIGHT);
+  if (t >= 1.0f) {
+    _snapping = false;
+    _dragPosition = _snapEnd;
+    drag.position = _snapEnd;
   }
+}
+
+void GameScreen::updateDeath(float dt) {
+  _deathTimer += dt;
+}
+
+void GameScreen::updateAttack(float dt) {
+  _attackTimer += dt;
 }
 
 int GameScreen::calculateScore() const {
@@ -231,8 +396,79 @@ void GameScreen::draw() {
   ClearBackground(BLACK);
 
   render::drawBoard(
-    *_res, _game.board, _game.currentRow, BOARD_X, BOARD_Y, _game.player.inventory.items
+    *_res,
+    _game.board,
+    _game.currentRow,
+    BOARD_X,
+    BOARD_Y,
+    _game.player.inventory.items,
+    _hoveredCol,
+    _hoverValid
   );
+
+  float hx = heroBoardX() + static_cast<float>(CARD_WIDTH) / 2.0f;
+  float hy = heroBoardY() + static_cast<float>(CARD_HEIGHT) / 2.0f;
+  bool isReady = (_game.status == GameStatus::Ready && !_dragging && !_snapping);
+  bool isDragging = _dragging || _snapping;
+
+  if (isDragging) {
+    hx = _dragPosition.x;
+    hy = _dragPosition.y;
+  }
+
+  float heroScale = 1.0f;
+  if (isDragging) {
+    heroScale = HERO_DRAG_SCALE;
+  }
+
+  render::drawHeroOnBoard(*_res, _hero, hx, hy, heroScale, isReady, isDragging);
+
+  // Played card fades out where it was dropped (top row)
+  if (_cardDying && _dyingRow >= 0 && _dyingCol >= 0) {
+    float deathT = std::min(_deathTimer / DEATH_DURATION, 1.0f);
+    float deathX = BOARD_X + _dyingCol * (static_cast<float>(CARD_WIDTH) + CARD_GAP);
+    float deathY = BOARD_Y;
+    render::drawCard(
+      *_res,
+      _dyingCard,
+      deathX,
+      deathY,
+      static_cast<float>(CARD_WIDTH),
+      static_cast<float>(CARD_HEIGHT),
+      true,
+      1.0f - deathT
+    );
+  }
+
+  if (_monsterAttacking && _attackingRow >= 0 && _attackingCol >= 0) {
+    float attackT = std::min(_attackTimer / ATTACK_DURATION, 1.0f);
+    float delayRatio = ATTACK_DELAY / ATTACK_DURATION;
+
+    if (attackT > delayRatio) {
+      float animT = (attackT - delayRatio) / (1.0f - delayRatio);
+      animT = std::min(animT, 1.0f);
+
+      float slotW = static_cast<float>(CARD_WIDTH);
+      float slotH = static_cast<float>(CARD_HEIGHT);
+      float monsterX = BOARD_X + _attackingCol * (slotW + CARD_GAP);
+      float monsterY = BOARD_Y + ROW_HEIGHT;
+
+      float translateY = slotH * 0.85f * anim::easeOut(animT);
+      float scale = 1.0f + 0.2f * anim::easeOut(animT);
+      float alpha = 1.0f;
+      if (animT > 0.5f) {
+        alpha = 1.0f - (animT - 0.5f) / 0.5f;
+      }
+
+      float drawW = slotW * scale;
+      float drawH = slotH * scale;
+      float drawX = monsterX - (drawW - slotW) / 2.0f;
+      float drawY = monsterY + translateY - (drawH - slotH) / 2.0f;
+
+      render::drawCard(*_res, _attackingCard, drawX, drawY, drawW, drawH, true, alpha);
+    }
+  }
+
   render::drawHeroPanel(*_res, _game.player, _hero, 0.0f, 0.0f);
   render::drawHud(*_res, _game.currentLevel, _game.goldEarned, _game.effects);
 }

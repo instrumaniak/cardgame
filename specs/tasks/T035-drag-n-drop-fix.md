@@ -1,11 +1,11 @@
 # T035: Drag-and-Drop Hero Interaction
 
-## Status: pending
+## Status: done
 ## Phase: 6
 ## Critical: yes
 
 ## Goal
-Replace the current click-to-play mechanic with the original drag-and-drop hero interaction: the player drags the hero card onto a board slot to play it, with full visual feedback (glow, scale, drop highlight, snap animation, card death, monster attack).
+Replace click-to-play with drag-and-drop on both screens: home screen (drag hero to drop slot to start game) and game screen (drag hero onto board slot to play it), with full visual feedback (glow, scale, drop highlight, snap animation, card death, monster attack).
 
 ## Depends On
 - T024 (Game Screen)
@@ -25,8 +25,12 @@ Replace the current click-to-play mechanic with the original drag-and-drop hero 
 - `src/core/entities.h` (add hero board position, drag fields to GameState)
 - `src/screens/game_screen.h` (add drag state members)
 - `src/screens/game_screen.cpp` (rewrite input handling, add hero-on-board render)
+- `src/screens/home_screen.h` (add drag state members)
+- `src/screens/home_screen.cpp` (rewrite hero selection as drag-to-slot)
 - `src/render/board_draw.h` (add hero draw parameter)
 - `src/render/board_draw.cpp` (draw hero on board at correct position, drop highlight)
+- `src/render/menu_draw.h` (extend drawDropCard with hero/drag params)
+- `src/render/menu_draw.cpp` (draw placed hero in slot, drag-hover highlight, floating card)
 - `src/render/hero_draw.h` (NEW — hero card drawing on board)
 - `src/render/hero_draw.cpp` (NEW — hero card with glow/scale/drag rendering)
 - `src/core/constants.h` (hero card dimensions, drag scale, snap offsets)
@@ -142,6 +146,35 @@ After successful drop, animate hero from drag position to snap-above-card positi
 - Lerp over ~0.2s using easing from T028
 - If AnimState unavailable, simple float lerp in GameScreen
 
+### 11. Home screen drag state
+Add to `src/screens/home_screen.h`:
+```cpp
+bool _dragging = false;
+Vector2 _dragOffset = {0, 0};
+Vector2 _dragPosition = {0, 0};
+int _dragSourceIndex = -1;
+```
+
+### 12. Home screen input handling
+Replace `handleClick()` with drag-based in `home_screen.cpp`:
+- **Mouse-down** on unlocked hero card → start drag, store source index
+- **Mouse-held** → update `_dragPosition`, check collision with drop slot rect
+- **Mouse-up** over drop slot → start the game immediately: set `_selectedIndex`, then `setSelectedHero(ScreenID::Game, hero)` + `switchTo(ScreenID::Game)`
+- **Mouse-up** elsewhere → cancel drag
+- Keep start button click as-is (requires `_selectedIndex >= 0`)
+
+### 13. Home screen rendering
+Extend `drawDropCard()` in `menu_draw.h/cpp`:
+- Accept `selectedIndex` + `Hero` to show placed hero art in slot
+- Accept `isDragHover` for orange highlight when dragging over slot
+- During drag, draw floating hero card at `_dragPosition` with `HERO_DRAG_SCALE`
+- Dim source card in grid while dragging
+
+### 14. Home screen sound
+Wire via T027's `playSfx()`:
+- `Sfx::DealCard` on drag start
+- `Sfx::DealCard` on successful drop into slot
+
 ## Constraints
 - All hit testing uses virtual coordinates via `Layout::screenToVirtual()`
 - Do not change gameplay logic in `turn_flow.cpp` — only input mechanism changes
@@ -152,19 +185,26 @@ After successful drop, animate hero from drag position to snap-above-card positi
 - Logic layer has zero raylib includes
 
 ## Acceptance Criteria
-- [ ] Hero can be dragged from its position onto a valid board slot
-- [ ] Green glow appears on hero when status is Ready (idle, waiting for drag)
-- [ ] During drag, hero scales to 1.25x and follows mouse cursor
-- [ ] Valid drop target shows orange highlight overlay on the slot
-- [ ] Invalid drop snaps hero back to original position
-- [ ] On successful drop, hero snaps above the played card
-- [ ] Played card fades out (death animation ~0.55s)
-- [ ] Monster attack animates the monster card bouncing down (~0.96s)
-- [ ] Input blocked during HeroDrop/MonsterAttack transitions
-- [ ] Sound effects play on drag start, drop, and monster attack
-- [ ] Validation rules unchanged: same row, adjacent column, slot not consumed
-- [ ] Virtual coordinate hit testing works correctly with letterbox scaling
-- [ ] Board scrolls correctly (only 3 rows visible, current row at top)
+- [x] Hero can be dragged from its position onto a valid board slot
+- [x] Green glow appears on hero when status is Ready (idle, waiting for drag)
+- [x] During drag, hero scales to 1.25x and follows mouse cursor
+- [x] Valid drop target shows orange highlight overlay on the slot
+- [x] Invalid drop snaps hero back to original position
+- [x] On successful drop, hero snaps above the played card
+- [x] Played card fades out (death animation ~0.55s)
+- [x] Monster attack animates the monster card bouncing down (~0.96s)
+- [x] Input blocked during HeroDrop/MonsterAttack transitions
+- [x] Sound effects play on drag start, drop, and monster attack
+- [x] Validation rules unchanged: same row, adjacent column, slot not consumed
+- [x] Virtual coordinate hit testing works correctly with letterbox scaling
+- [x] Board scrolls correctly (only 3 rows visible, current row at top)
+- [x] Hero can be dragged from grid to drop slot on home screen
+- [x] Drop slot highlights when hero card hovers over it
+- [x] Dropping a hero on the slot starts the game immediately with that hero
+- [x] Hero art appears in drop slot after successful drop
+- [x] Dragging a different hero replaces the one in the slot
+- [x] Start button launches game when hero is in slot
+- [x] Click-to-select still works as fallback
 
 ## Notes
 - The original uses interact.js for drag/drop; we replicate with raw raylib mouse events
@@ -173,3 +213,8 @@ After successful drop, animate hero from drag position to snap-above-card positi
 - T027 (Sound Integration) provides playSfx() — wire into drag/drop/attack events
 - The hero's vertical position is fixed relative to the current row; the board scrolls by offsetting row Y positions
 - The `handleClick()` method should be removed or replaced by the drag-based input system
+- Home screen drag is simpler than game screen (single rectangular target, no snap animation)
+- Reuse `HERO_DRAG_SCALE` constant from game screen
+- The drop slot position is computed from `MENU_BAR_H + 60.0f`
+- Dropping a hero onto the drop slot launches the game immediately (per user request); the Start button remains a secondary path for click-to-select
+- Post-review fixes (uncommitted): snap target is now the hero's resting slot center (`heroBoardX() + CARD_WIDTH/2`); `HERO_SNAP_OFFSET_*` constants removed. Snap runs concurrently inside the `_isDelaying` block so the hero doesn't sit frozen before snapping. The card-death fade now renders the played card (captured before `playCard`) at the top row instead of fading the hero. Monster attack renders the monster sprite (captured before `playCard`, since `checkMonsterPlay` replaces it with loot) instead of a white rectangle. Game-screen drag positions are center-based to match home screen and `DragState`. Home drop-slot highlight draws last so it stays visible.

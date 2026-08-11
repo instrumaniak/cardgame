@@ -3,6 +3,7 @@
 
 #include "core/colors.h"
 #include "core/constants.h"
+#include "core/sfx.h"
 #include "data/game_data.h"
 #include "input/input.h"
 #include "logic/account.h"
@@ -18,6 +19,7 @@ namespace {
 
 constexpr float START_BTN_W = 196.0f;
 constexpr float START_BTN_H = 50.0f;
+constexpr float CLICK_PAD = 4.0f;
 
 std::string slugToDisplayName(const std::string& slug) {
   std::string result;
@@ -56,6 +58,8 @@ void HomeScreen::onEnter() {
 
   _selectedIndex = -1;
   _pulseTime = 0.0f;
+  _dragging = false;
+  _dropSlotHover = false;
 
   buildHeroGrid();
   recalcLayout();
@@ -80,8 +84,15 @@ void HomeScreen::update(float dt) {
 
   _startButton.hovered = CheckCollisionPointRec(mousePos, _startButton.bounds);
 
-  if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-    handleClick(mousePos);
+  if (_dragging) {
+    handleDragMove(mousePos);
+    if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+      handleDragEnd(mousePos);
+    }
+  } else {
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+      handleDragStart(mousePos);
+    }
   }
 }
 
@@ -96,13 +107,20 @@ void HomeScreen::draw() {
   render::drawHomeTitle(*_res, DESIGN_WIDTH);
 
   float dropY = MENU_BAR_H + 60.0f;
-  render::drawDropCard(*_res, _pulseTime, DESIGN_WIDTH, dropY);
+  const Hero* selectedHeroPtr = (_selectedIndex >= 0) ? &_heroes[_selectedIndex] : nullptr;
+  render::drawDropCard(*_res, _pulseTime, DESIGN_WIDTH, dropY, selectedHeroPtr, _dropSlotHover);
 
   float heroGridY = dropY + DROP_CARD_H + 16.0f;
-  render::drawHeroGrid(*_res, _heroes, _account, DESIGN_WIDTH, heroGridY, _selectedIndex);
+  render::drawHeroGrid(
+    *_res, _heroes, _account, DESIGN_WIDTH, heroGridY, _selectedIndex, _dragSourceIndex
+  );
 
   render::drawStartButton(*_res, _startButton);
   render::drawGoldDisplay(*_res, _account.gold);
+
+  if (_dragging && _dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
+    render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], _dragPosition);
+  }
 }
 
 void HomeScreen::buildHeroGrid() {
@@ -174,6 +192,109 @@ void HomeScreen::handleClick(Vector2 mousePos) {
       return;
     }
   }
+}
+
+void HomeScreen::handleDragStart(Vector2 mousePos) {
+  // Check start button click first
+  if (CheckCollisionPointRec(mousePos, _startButton.bounds)) {
+    if (_selectedIndex >= 0 && !_heroes[_selectedIndex].locked) {
+      _screenManager->setSelectedHero(ScreenID::Game, _heroes[_selectedIndex]);
+      _screenManager->switchTo(ScreenID::Game);
+    }
+    return;
+  }
+
+  float dropY = MENU_BAR_H + 60.0f;
+  float heroGridY = dropY + DROP_CARD_H + 16.0f;
+
+  float totalW = HERO_GRID_COLS * HOME_HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
+  float startX = (DESIGN_WIDTH - totalW) / 2.0f;
+
+  for (int i = 0; i < HERO_GRID_ROWS * HERO_GRID_COLS; ++i) {
+    if (i >= static_cast<int>(_heroes.size())) {
+      break;
+    }
+
+    if (_heroes[i].locked) {
+      continue;
+    }
+
+    int col = i % HERO_GRID_COLS;
+    int row = i / HERO_GRID_COLS;
+
+    float cardX = startX + col * (HOME_HERO_CARD_W + HERO_GRID_GAP);
+    float cardY = heroGridY + row * (HOME_HERO_CARD_H + HERO_GRID_GAP);
+
+    Rectangle cardRect = {
+      cardX - CLICK_PAD,
+      cardY - CLICK_PAD,
+      HOME_HERO_CARD_W + CLICK_PAD * 2,
+      HOME_HERO_CARD_H + CLICK_PAD * 2
+    };
+
+    if (CheckCollisionPointRec(mousePos, cardRect)) {
+      _dragging = true;
+      _dragSourceIndex = i;
+      _dragOffset = {
+        mousePos.x - (cardX + HOME_HERO_CARD_W / 2.0f),
+        mousePos.y - (cardY + HOME_HERO_CARD_H / 2.0f)
+      };
+      _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
+      _dropSlotHover = false;
+
+      // Mirror to global drag state
+      DragState& ds = getDragState();
+      ds.active = true;
+      ds.offset = _dragOffset;
+      ds.position = _dragPosition;
+      ds.sourceIndex = _dragSourceIndex;
+
+      if (_res) {
+        playSfx(*_res, Sfx::DealCard);
+      }
+      return;
+    }
+  }
+
+  // Fallback: click-to-select for non-drag interaction
+  handleClick(mousePos);
+}
+
+void HomeScreen::handleDragMove(Vector2 mousePos) {
+  _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
+
+  // Check if dragging over the drop slot
+  float dropY = MENU_BAR_H + 60.0f;
+  float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
+  Rectangle dropRect = {dropX, dropY, DROP_CARD_W, DROP_CARD_H};
+
+  Vector2 heroCenter = {_dragPosition.x, _dragPosition.y};
+  _dropSlotHover = CheckCollisionPointRec(heroCenter, dropRect);
+
+  // Mirror to global drag state
+  DragState& ds = getDragState();
+  ds.position = _dragPosition;
+}
+
+void HomeScreen::handleDragEnd(Vector2 /*mousePos*/) {
+  if (_dropSlotHover && _dragSourceIndex >= 0) {
+    // Successful drop — start the game with this hero
+    _selectedIndex = _dragSourceIndex;
+    if (_res) {
+      playSfx(*_res, Sfx::DealCard);
+    }
+    _screenManager->setSelectedHero(ScreenID::Game, _heroes[_dragSourceIndex]);
+    _screenManager->switchTo(ScreenID::Game);
+  }
+
+  // Reset drag state
+  _dragging = false;
+  _dragSourceIndex = -1;
+  _dropSlotHover = false;
+
+  DragState& ds = getDragState();
+  ds.active = false;
+  ds.sourceIndex = -1;
 }
 
 } // namespace game

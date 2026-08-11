@@ -278,10 +278,14 @@ tasks:
     critical: false
   T035:
     name: drag-n-drop fix
-    status: pending
-    depends: ~
+    status: done
+    depends:
+      - T024
+      - T028
+      - T027
+      - T034
     phase: 6
-    critical: false
+    critical: true
 phases:
   0: Scaffolding
   1: Foundation Types

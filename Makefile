@@ -11,6 +11,7 @@ SRC       := src/main.cpp \
             src/render/card_draw.cpp \
             src/render/board_draw.cpp \
             src/render/hero_panel.cpp \
+            src/render/hero_draw.cpp \
             src/render/hud_draw.cpp \
             src/render/menu_draw.cpp \
             src/render/overlay.cpp \

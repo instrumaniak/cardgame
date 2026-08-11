@@ -26,7 +26,9 @@ void drawBoard(
   int currentRow,
   float x,
   float y,
-  const std::vector<Card>& items
+  const std::vector<Card>& items,
+  int hoveredCol,
+  bool hoverValid
 ) {
   int nbRowsHidden = logic::getNbRowsHidden(items);
   int totalRows = static_cast<int>(board.size());
@@ -63,6 +65,11 @@ void drawBoard(
         DrawRectangleRec({cardX, rowY, slotW, slotH}, Fade(Colors::DarkBg, 0.5f));
       } else {
         drawCard(res, slot.card, cardX, rowY, slotW, slotH, !fogged);
+      }
+
+      // Orange drop highlight on hovered slot
+      if (isActive && col == hoveredCol && hoverValid && !slot.consumed) {
+        DrawRectangleRec({cardX, rowY, slotW, slotH}, Fade(Colors::DropHighlight, 0.25f));
       }
     }
   }

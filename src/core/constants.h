@@ -35,4 +35,7 @@ constexpr float HERO_CARD_W = 80.0f;
 constexpr float HERO_CARD_H = 112.0f;
 constexpr float HERO_GRID_Y = 120.0f;
 
+// Hero drag-and-drop
+constexpr float HERO_DRAG_SCALE = 1.25f;
+
 } // namespace game

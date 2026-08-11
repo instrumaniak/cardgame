@@ -64,15 +64,25 @@ std::string_view getFrameKey(CardType type) {
 } // anonymous namespace
 
 void drawCard(
-  const ResourceManager& res, const Card& card, float x, float y, float w, float h, bool revealed
+  const ResourceManager& res,
+  const Card& card,
+  float x,
+  float y,
+  float w,
+  float h,
+  bool revealed,
+  float opacity
 ) {
   if (!revealed) {
     drawCardBack(res, x, y, w, h);
     return;
   }
 
+  Color tint = WHITE;
+  tint.a = static_cast<unsigned char>(opacity * 255.0f);
+
   // 1. Background fill
-  DrawRectangleRec({x, y, w, h}, getBgColor(card.cardType));
+  DrawRectangleRec({x, y, w, h}, Fade(getBgColor(card.cardType), opacity));
 
   // 2. Card sprite from cards.png
   if (res.hasTex(std::string(TexKeys::Cards)) && card.spriteW > 0 && card.spriteH > 0) {
@@ -95,7 +105,7 @@ void drawCard(
     float spriteY = y + (h - spriteH) / 2.0f;
 
     Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
-    DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
   }
 
   // 3. Frame overlay
@@ -106,19 +116,26 @@ void drawCard(
       0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
     };
     Rectangle dstRect = {x, y, w, h};
-    DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
   }
 
   // 4. Card name at top
   if (card.name.size() > 0) {
-    drawText(res, TextStyle::Label, card.name.c_str(), x + 4, y + 4, WHITE);
+    drawText(res, TextStyle::Label, card.name.c_str(), x + 4, y + 4, Fade(WHITE, opacity));
   }
 
   // 5. Card value at bottom
   const char* valueText = TextFormat("%d", card.value);
   Vector2 valueSize = measureText(res, TextStyle::CardStat, valueText);
   drawTextOutlined(
-    res, TextStyle::CardStat, valueText, x + (w - valueSize.x) / 2, y + h - 18, WHITE, BLACK, 1.0f
+    res,
+    TextStyle::CardStat,
+    valueText,
+    x + (w - valueSize.x) / 2,
+    y + h - 18,
+    Fade(WHITE, opacity),
+    Fade(BLACK, opacity),
+    1.0f
   );
 }
 
