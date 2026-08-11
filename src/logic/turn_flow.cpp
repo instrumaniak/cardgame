@@ -152,6 +152,10 @@ void nextTurn(GameState& gameState) {
   }
 
   // Advance to next row and set Ready
+  if (gameState.currentRow + 1 >= static_cast<int>(gameState.board.size())) {
+    die(gameState);
+    return;
+  }
   gameState.currentRow++;
   gameState.status = GameStatus::Ready;
 }

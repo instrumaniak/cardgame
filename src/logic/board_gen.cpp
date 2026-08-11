@@ -31,6 +31,9 @@ pickCardType(const LevelConfig& config, std::mt19937& rng, bool excludeMonsters 
 // Pick a random value for a card type
 static int pickCardValue(CardType type, const LevelConfig& config, std::mt19937& rng) {
   if (type == CardType::Monster) {
+    if (config.monsterValues.empty()) {
+      return 0;
+    }
     std::uniform_int_distribution<int> dist(0, static_cast<int>(config.monsterValues.size()) - 1);
     return config.monsterValues[dist(rng)];
   }
@@ -53,7 +56,8 @@ GeneratedBoard generateBoard(
   // Step 1: Place chests in rows 0..totalRows-4 (avoids last 3 rows)
   int chestCount = 1 + (level - 1) / 2;
   for (int i = 0; i < chestCount; ++i) {
-    std::uniform_int_distribution<int> rowDist(0, totalRows - 4);
+    int chestRowMax = std::max(0, totalRows - 4);
+    std::uniform_int_distribution<int> rowDist(0, chestRowMax);
     std::uniform_int_distribution<int> slotDist(0, 2);
     int row = rowDist(rng);
     int slot = slotDist(rng);
@@ -66,7 +70,8 @@ GeneratedBoard generateBoard(
   // Step 2: Place items in rows 0..totalRows-3 (avoids last 2 rows)
   int itemCount = 1 + (level - 1) / 2;
   for (int i = 0; i < itemCount; ++i) {
-    std::uniform_int_distribution<int> rowDist(0, totalRows - 3);
+    int itemRowMax = std::max(0, totalRows - 3);
+    std::uniform_int_distribution<int> rowDist(0, itemRowMax);
     std::uniform_int_distribution<int> slotDist(0, 2);
     int row = rowDist(rng);
     int slot = slotDist(rng);
@@ -94,7 +99,9 @@ GeneratedBoard generateBoard(
   } else {
     result.biome = availableBiomes.empty() ? "" : availableBiomes[0];
     int biomeCount = std::min(static_cast<int>(availableBiomes.size()), 3);
-    if (biomeCount == 1) {
+    if (biomeCount == 0) {
+      // No biomes available — leave last row empty
+    } else if (biomeCount == 1) {
       board[totalRows - 1][1] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[0]), false};
     } else if (biomeCount == 2) {
       board[totalRows - 1][0] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[0]), false};
@@ -108,8 +115,10 @@ GeneratedBoard generateBoard(
 
   // Step 5: Second-to-last row — BOSS monster in center slot
   int bossRow = totalRows - 2;
-  int bossValue = config.monsterValues.back();
-  board[bossRow][1] = CardSlot{makeCard(CardType::Monster, bossValue, Cards::Boss), false};
+  if (!config.monsterValues.empty()) {
+    int bossValue = config.monsterValues.back();
+    board[bossRow][1] = CardSlot{makeCard(CardType::Monster, bossValue, Cards::Boss), false};
+  }
 
   // Step 6: Fill remaining normal rows with weighted random
   // Rows 1 to totalRows-3 (inclusive), skipping already-filled slots

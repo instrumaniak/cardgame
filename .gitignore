@@ -3,3 +3,6 @@ vendor
 
 # temporily ignore
 assets
+
+# User game session saved data
+save.json
