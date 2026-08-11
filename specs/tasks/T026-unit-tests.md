@@ -1,6 +1,6 @@
 # T026: Unit Tests
 
-## Status: pending
+## Status: done
 ## Phase: 6
 
 ## Goal
@@ -37,11 +37,13 @@ Verify all per-task tests pass together. Add integration tests (combat + items i
 - Individual unit tests live in their respective task files (T009–T016, T028, T029)
 
 ## Acceptance Criteria
-- [ ] All per-task tests pass together
-- [ ] Integration tests cover combat + items interaction
-- [ ] `make test` works with full suite
+- [x] All per-task tests pass together
+- [x] Integration tests cover combat + items interaction
+- [x] `make test` works with full suite
 
 ## Notes
 - T032 established the testing strategy: each logic task owns its own test file
 - This task is verification + integration only, not individual unit test creation
 - Test files are created by: T009 (test_board_gen), T010 (test_items), T011 (test_combat), T012 (test_card_effects), T013 (test_account), T014 (test_fog), T015 (test_level_config), T016 (test_turn_flow), T028 (test_easing), T029 (test_game_data)
+- test_integration.cpp added: cursed shield caps HP to 1 through playCard monster flow, athelas rescue composed with shield absorption, ring-of-courage triggering at exactly 1 HP with shield + monster-skull
+- Full suite: 118 test cases, 1198 assertions, all passing; format-check clean
