@@ -286,6 +286,12 @@ tasks:
       - T034
     phase: 6
     critical: true
+  T036:
+    name: Android edition
+    status: pending
+    depends: ~
+    phase: 7
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types
@@ -294,6 +300,7 @@ phases:
   4: Rendering
   5: Screens
   6: Polish
+  7: Android Porting
 critical_path:
   - T001
   - T003
