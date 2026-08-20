@@ -13,6 +13,8 @@ inline constexpr std::string_view CardFrameYellow = "card-frame-yellow";
 inline constexpr std::string_view HeroFrame = "hero-frame";
 inline constexpr std::string_view ChestFrame = "chest-frame";
 inline constexpr std::string_view LightFrame = "light-frame";
+inline constexpr std::string_view CardBgDecoDark = "card-bg-deco-no-value-dark";
+inline constexpr std::string_view Icons = "icons";
 } // namespace game::TexKeys
 
 namespace game::FntKeys {

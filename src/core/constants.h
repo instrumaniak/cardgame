@@ -1,6 +1,8 @@
 // src/core/constants.h — immutable game-wide compile-time constants
 #pragma once
 
+#include <string_view>
+
 namespace game {
 
 // Display
@@ -15,6 +17,8 @@ constexpr int CARD_WIDTH = 80;
 constexpr int CARD_HEIGHT = 112;
 constexpr int ROW_HEIGHT = 120;
 constexpr int SLOTS_PER_ROW = 3;
+constexpr float CARD_ROUNDNESS = 0.08f;
+constexpr int CARD_SEGMENTS = 4;
 
 // Hero grid layout — home screen (virtual pixels)
 constexpr float HOME_HERO_CARD_W = 128.0f;
@@ -37,5 +41,34 @@ constexpr float HERO_GRID_Y = 120.0f;
 
 // Hero drag-and-drop
 constexpr float HERO_DRAG_SCALE = 1.25f;
+
+// Hero sprite offsets within card (percentage of card dimensions)
+// These match the original game's per-hero CSS transforms
+struct HeroSpriteOffset {
+  float xPct;  // horizontal offset as fraction of card width
+  float yPct;  // vertical offset as fraction of card height
+  float scale; // sprite scale factor
+};
+
+// Default offset for heroes without specific positioning
+constexpr HeroSpriteOffset HERO_SPRITE_DEFAULT = {0.0f, 0.0f, 1.0f};
+
+// Per-hero sprite offsets (slug -> offset)
+constexpr int HERO_SPRITE_OFFSET_COUNT = 8;
+struct HeroSpriteEntry {
+  std::string_view slug;
+  HeroSpriteOffset offset;
+};
+
+constexpr HeroSpriteEntry HERO_SPRITE_OFFSETS[HERO_SPRITE_OFFSET_COUNT] = {
+  {"headless-knight", {-0.05f, -0.15f, 1.0f}},
+  {"thief", {-0.15f, -0.10f, 1.0f}},
+  {"harpy", {-0.15f, -0.10f, 1.0f}},
+  {"warrior", {-0.20f, -0.12f, 1.0f}},
+  {"dark-knight", {-0.30f, -0.22f, 1.0f}},
+  {"mage", {-0.25f, -0.18f, 1.0f}},
+  {"spirit", {-0.28f, -0.22f, 1.0f}},
+  {"anubis", {-0.28f, -0.15f, 1.0f}},
+};
 
 } // namespace game

@@ -292,6 +292,12 @@ tasks:
     depends: ~
     phase: 7
     critical: false
+  T037:
+    name: UI fixes - home screen
+    status: done
+    depends: ~
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

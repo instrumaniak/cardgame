@@ -5,6 +5,7 @@
 #include "core/colors.h"
 #include "core/constants.h"
 #include "core/res_keys.h"
+#include "core/sprite_rects.h"
 #include "core/typography.h"
 #include "raylib.h"
 
@@ -19,23 +20,34 @@ namespace {
 constexpr float HERO_ART_MARGIN = 8.0f;
 constexpr float HIGHLIGHT_BORDER = 3.0f;
 constexpr float DROP_CARD_ART_MARGIN = 10.0f;
+constexpr float HEART_ICON_SIZE = 12.0f;
 
 } // anonymous namespace
 
-void drawMenuBar(const ResourceManager& res, float screenWidth) {
+void drawMenuBar(const ResourceManager& res, float screenWidth, int gold) {
   DrawRectangleRec({0, 0, screenWidth, MENU_BAR_H}, Colors::MenuBg);
 
-  // Gold indicator (top-right)
-  const char* goldLabel = "GOLD";
-  Vector2 goldSize = measureText(res, TextStyle::Label, goldLabel);
-  float goldX = screenWidth - goldSize.x - 16.0f;
+  // Gold indicator with heart icon (top-left)
+  char goldText[32];
+  snprintf(goldText, sizeof(goldText), "%d", gold);
+  Vector2 goldSize = measureText(res, TextStyle::Label, goldText);
   float goldY = (MENU_BAR_H - goldSize.y) / 2.0f;
-  drawText(res, TextStyle::Label, goldLabel, goldX, goldY, Colors::BodyGold);
+  float goldX = 16.0f;
+  drawText(res, TextStyle::Label, goldText, goldX, goldY, Colors::BodyGold);
 
-  // Language indicator (top-left)
-  const char* langLabel = "EN";
+  // Heart icon next to gold
+  if (res.hasTex(std::string(TexKeys::Icons))) {
+    const Texture2D& iconsTex = res.tex(std::string(TexKeys::Icons));
+    float heartX = goldX + goldSize.x + 4.0f;
+    float heartY = (MENU_BAR_H - HEART_ICON_SIZE) / 2.0f;
+    Rectangle dstRect = {heartX, heartY, HEART_ICON_SIZE, HEART_ICON_SIZE};
+    DrawTexturePro(iconsTex, SpriteRects::Icons::Heart, dstRect, {0, 0}, 0.0f, WHITE);
+  }
+
+  // Language indicator (top-right)
+  const char* langLabel = "EN FR";
   Vector2 langSize = measureText(res, TextStyle::Label, langLabel);
-  float langX = 16.0f;
+  float langX = screenWidth - langSize.x - 16.0f;
   float langY = (MENU_BAR_H - langSize.y) / 2.0f;
   drawText(res, TextStyle::Label, langLabel, langX, langY, Colors::BodyGold);
 }
@@ -47,7 +59,7 @@ void drawHomeTitle(const ResourceManager& res, float screenWidth) {
   float titleY = MENU_BAR_H + 20.0f;
   drawText(res, TextStyle::HomeTitle, title, titleX, titleY, Colors::BodyGold);
 
-  const char* subtitle = "A card dungeon crawler";
+  const char* subtitle = "Into the Abyss";
   Vector2 subSize = measureText(res, TextStyle::Label, subtitle);
   float subX = (screenWidth - subSize.x) / 2.0f;
   float subY = titleY + titleSize.y + 4.0f;
@@ -110,28 +122,14 @@ void drawDropCard(
       res, TextStyle::Label, selectedHero->name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f
     );
   } else {
-    // Placeholder card sprite (first card in cards.png)
-    if (res.hasTex(std::string(TexKeys::Cards))) {
-      const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
-      Rectangle srcRect = {0, 0, static_cast<float>(CARD_WIDTH), static_cast<float>(CARD_HEIGHT)};
-
-      float spriteW = dropW - DROP_CARD_ART_MARGIN * 2;
-      float spriteH = dropH - DROP_CARD_ART_MARGIN * 2;
-      float spriteX = dropX + DROP_CARD_ART_MARGIN;
-      float spriteY = dropY + DROP_CARD_ART_MARGIN;
-
-      Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
-      DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
-    }
-
-    // Frame overlay
-    if (res.hasTex(std::string(TexKeys::HeroFrame))) {
-      const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
+    // Placeholder: corner brackets texture
+    if (res.hasTex(std::string(TexKeys::CardBgDecoDark))) {
+      const Texture2D& decoTex = res.tex(std::string(TexKeys::CardBgDecoDark));
       Rectangle srcRect = {
-        0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
+        0, 0, static_cast<float>(decoTex.width), static_cast<float>(decoTex.height)
       };
       Rectangle dstRect = {dropX, dropY, dropW, dropH};
-      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+      DrawTexturePro(decoTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
     }
   }
 
@@ -170,11 +168,18 @@ void drawHeroGrid(
     bool isSelected = (i == selectedIndex);
     bool isDragged = (i == draggedIndex);
 
-    // Card background
-    Color bgColor = isDragged ? Fade(Colors::DarkBg, 0.5f) : Colors::DarkBg;
-    DrawRectangleRec({cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H}, bgColor);
+    if (isDragged)
+      continue;
 
-    // Hero sprite from cards.png
+    // Card background (rounded corners)
+    Color bgColor = isLocked    ? Colors::DarkBg
+                    : isDragged ? Fade(Colors::CardFront, 0.5f)
+                                : Colors::CardFront;
+    DrawRectangleRounded(
+      {cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H}, CARD_ROUNDNESS, CARD_SEGMENTS, bgColor
+    );
+
+    // Hero sprite from cards.png (clipped to card bounds)
     if (res.hasTex(std::string(TexKeys::Cards))) {
       const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
       Rectangle srcRect = {
@@ -184,53 +189,94 @@ void drawHeroGrid(
         static_cast<float>(CARD_HEIGHT)
       };
 
-      float spriteW = HOME_HERO_CARD_W - HERO_ART_MARGIN * 2;
-      float spriteH = HOME_HERO_CARD_H - HERO_ART_MARGIN * 2;
-      float spriteX = cardX + HERO_ART_MARGIN;
-      float spriteY = cardY + HERO_ART_MARGIN;
+      // Look up per-hero sprite offset
+      HeroSpriteOffset offset = HERO_SPRITE_DEFAULT;
+      for (int h = 0; h < HERO_SPRITE_OFFSET_COUNT; ++h) {
+        if (HERO_SPRITE_OFFSETS[h].slug == hero.slug) {
+          offset = HERO_SPRITE_OFFSETS[h].offset;
+          break;
+        }
+      }
+
+      float spriteW = HOME_HERO_CARD_W * offset.scale;
+      float spriteH = HOME_HERO_CARD_H * offset.scale;
+      float spriteX = cardX + (HOME_HERO_CARD_W - spriteW) / 2.0f + offset.xPct * HOME_HERO_CARD_W;
+      float spriteY = cardY + (HOME_HERO_CARD_H - spriteH) / 2.0f + offset.yPct * HOME_HERO_CARD_H;
 
       Rectangle dstRect = {spriteX, spriteY, spriteW, spriteH};
       Color tint = isDragged ? Fade(WHITE, 0.4f) : WHITE;
+
+      // Clip hero sprite to card bounds
+      BeginScissorMode(
+        static_cast<int>(cardX),
+        static_cast<int>(cardY),
+        static_cast<int>(HOME_HERO_CARD_W),
+        static_cast<int>(HOME_HERO_CARD_H)
+      );
       DrawTexturePro(cardsTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
+      EndScissorMode();
     }
 
-    // Hero-frame overlay
-    if (res.hasTex(std::string(TexKeys::HeroFrame))) {
-      const Texture2D& frameTex = res.tex(std::string(TexKeys::HeroFrame));
-      Rectangle srcRect = {
-        0, 0, static_cast<float>(frameTex.width), static_cast<float>(frameTex.height)
-      };
-      Rectangle dstRect = {cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H};
-      Color tint = isDragged ? Fade(WHITE, 0.4f) : WHITE;
-      DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
+    // Health display on selected card (top-left, drawn AFTER sprite so it's visible)
+    if (isSelected && !isLocked && !isDragged) {
+      float healthX = cardX + 6.0f;
+      float healthY = cardY + 6.0f;
+
+      // Heart icon first (left side)
+      if (res.hasTex(std::string(TexKeys::Icons))) {
+        const Texture2D& iconsTex = res.tex(std::string(TexKeys::Icons));
+        Rectangle dstRect = {healthX, healthY, HEART_ICON_SIZE, HEART_ICON_SIZE};
+        DrawTexturePro(iconsTex, SpriteRects::Icons::Heart, dstRect, {0, 0}, 0.0f, WHITE);
+      }
+
+      // Health text after heart icon
+      char healthText[32];
+      snprintf(healthText, sizeof(healthText), "%d/%d", hero.lifeMax, hero.lifeMax);
+      float textX = healthX + HEART_ICON_SIZE + 2.0f;
+      drawTextOutlined(res, TextStyle::Label, healthText, textX, healthY, WHITE, BLACK, 1.0f);
     }
 
     // Hero name at bottom
     Vector2 nameSize = measureText(res, TextStyle::Label, hero.name.c_str());
     float nameX = cardX + (HOME_HERO_CARD_W - nameSize.x) / 2.0f;
-    float nameY = cardY + HOME_HERO_CARD_H - 18.0f;
-    drawTextOutlined(res, TextStyle::Label, hero.name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f);
+    float nameY = cardY + HOME_HERO_CARD_H + 10.0f;
+    // drawTextOutlined(res, TextStyle::Label, hero.name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f);
+    drawText(res, TextStyle::Body, hero.name.c_str(), nameX, nameY, WHITE);
 
     // Locked overlay
     if (isLocked) {
-      DrawRectangleRec({cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H}, Colors::UnlockOverlay);
+      DrawRectangleRounded(
+        {cardX, cardY, HOME_HERO_CARD_W, HOME_HERO_CARD_H},
+        CARD_ROUNDNESS,
+        CARD_SEGMENTS,
+        Colors::UnlockOverlay
+      );
 
-      // Lock copy centered
-      const char* lockText = "LOCKED";
+      // "Unlock" text centered
+      const char* lockText = "Unlock";
       Vector2 lockSize = measureText(res, TextStyle::Label, lockText);
       float lockX = cardX + (HOME_HERO_CARD_W - lockSize.x) / 2.0f;
       float lockY = cardY + (HOME_HERO_CARD_H - lockSize.y) / 2.0f - 10.0f;
       drawTextOutlined(res, TextStyle::Label, lockText, lockX, lockY, WHITE, BLACK, 1.0f);
 
-      // Cost text below lock copy
+      // Cost text with heart icon below
       char costText[32];
-      snprintf(costText, sizeof(costText), "%d G", hero.cost);
+      snprintf(costText, sizeof(costText), "%d", hero.cost);
       Vector2 costSize = measureText(res, TextStyle::Label, costText);
-      float costX = cardX + (HOME_HERO_CARD_W - costSize.x) / 2.0f;
+      float costX = cardX + (HOME_HERO_CARD_W - costSize.x - HEART_ICON_SIZE - 4.0f) / 2.0f;
       float costY = lockY + 16.0f;
       drawTextOutlined(
         res, TextStyle::Label, costText, costX, costY, Colors::BodyGold, BLACK, 1.0f
       );
+
+      // Heart icon next to cost
+      if (res.hasTex(std::string(TexKeys::Icons))) {
+        const Texture2D& iconsTex = res.tex(std::string(TexKeys::Icons));
+        float heartX = costX + costSize.x + 4.0f;
+        float heartY = costY;
+        Rectangle dstRect = {heartX, heartY, HEART_ICON_SIZE, HEART_ICON_SIZE};
+        DrawTexturePro(iconsTex, SpriteRects::Icons::Heart, dstRect, {0, 0}, 0.0f, WHITE);
+      }
     }
 
     // Selected highlight border
@@ -255,15 +301,6 @@ void drawStartButton(const ResourceManager& res, const Button& btn) {
   float textX = btn.bounds.x + (btn.bounds.width - textSize.x) / 2.0f;
   float textY = btn.bounds.y + (btn.bounds.height - textSize.y) / 2.0f;
   drawText(res, TextStyle::Heading, btn.text.c_str(), textX, textY, Colors::ButtonText);
-}
-
-void drawGoldDisplay(const ResourceManager& res, int gold) {
-  char goldText[32];
-  snprintf(goldText, sizeof(goldText), "%d G", gold);
-  Vector2 size = measureText(res, TextStyle::Body, goldText);
-  float x = static_cast<float>(DESIGN_WIDTH) - size.x - 16.0f;
-  float y = 16.0f;
-  drawText(res, TextStyle::Body, goldText, x, y, Colors::BodyGold);
 }
 
 void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position) {

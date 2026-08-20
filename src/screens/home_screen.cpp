@@ -103,7 +103,7 @@ void HomeScreen::draw() {
 
   ClearBackground(Colors::HomeBg);
 
-  render::drawMenuBar(*_res, DESIGN_WIDTH);
+  render::drawMenuBar(*_res, DESIGN_WIDTH, _account.gold);
   render::drawHomeTitle(*_res, DESIGN_WIDTH);
 
   float dropY = MENU_BAR_H + 60.0f;
@@ -116,7 +116,6 @@ void HomeScreen::draw() {
   );
 
   render::drawStartButton(*_res, _startButton);
-  render::drawGoldDisplay(*_res, _account.gold);
 
   if (_dragging && _dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
     render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], _dragPosition);

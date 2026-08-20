@@ -27,6 +27,7 @@ void ScreenManager::init(ResourceManager& res, Layout& layout) {
   auto game = std::make_unique<GameScreen>();
   game->setResources(&res, &layout, this);
   _screens[screenIndex(ScreenID::Game)] = std::move(game);
+
   auto win = std::make_unique<WinScreen>();
   win->setResources(&res, &layout, this);
   _screens[screenIndex(ScreenID::Win)] = std::move(win);

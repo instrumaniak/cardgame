@@ -8,7 +8,7 @@
 
 namespace game::render {
 
-void drawMenuBar(const ResourceManager& res, float screenWidth);
+void drawMenuBar(const ResourceManager& res, float screenWidth, int gold);
 
 void drawHomeTitle(const ResourceManager& res, float screenWidth);
 
@@ -32,8 +32,6 @@ void drawHeroGrid(
 );
 
 void drawStartButton(const ResourceManager& res, const Button& btn);
-
-void drawGoldDisplay(const ResourceManager& res, int gold);
 
 void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position);
 
