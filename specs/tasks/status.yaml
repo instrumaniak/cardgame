@@ -304,6 +304,14 @@ tasks:
     depends: ~
     phase: 6
     critical: false
+  T039:
+    name: Cardgame Lab debugging tuning tooling
+    status: pending
+    depends:
+      - T030
+      - T038
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types
