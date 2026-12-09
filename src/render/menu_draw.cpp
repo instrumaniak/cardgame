@@ -142,16 +142,12 @@ void drawDropCard(
 void drawHeroGrid(
   const ResourceManager& res,
   const std::vector<Hero>& heroes,
-  const Account& account,
-  float screenWidth,
   float y,
   int selectedIndex,
   int draggedIndex
 ) {
-  (void)account;
-
-  float totalW = HERO_GRID_COLS * HOME_HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
-  float startX = (screenWidth - totalW) / 2.0f;
+  // Shared origin constant (also used for home-screen hit-testing, T040).
+  float startX = HOME_GRID_X;
 
   for (int i = 0; i < HERO_GRID_ROWS * HERO_GRID_COLS; ++i) {
     if (i >= static_cast<int>(heroes.size()))
@@ -222,11 +218,14 @@ void drawHeroGrid(
       float healthX = cardX + 6.0f;
       float healthY = cardY + 6.0f;
 
-      // Heart icon first (left side)
+      // Heart icon first (left side); tinted red — the atlas heart is cream
+      // and would vanish on the cream card (same fix as hero_draw, T040).
       if (res.hasTex(std::string(TexKeys::Icons))) {
         const Texture2D& iconsTex = res.tex(std::string(TexKeys::Icons));
         Rectangle dstRect = {healthX, healthY, HEART_ICON_SIZE, HEART_ICON_SIZE};
-        DrawTexturePro(iconsTex, SpriteRects::Icons::Heart, dstRect, {0, 0}, 0.0f, WHITE);
+        DrawTexturePro(
+          iconsTex, SpriteRects::Icons::Heart, dstRect, {0, 0}, 0.0f, Colors::HeartRed
+        );
       }
 
       // Health text after heart icon
@@ -235,13 +234,6 @@ void drawHeroGrid(
       float textX = healthX + HEART_ICON_SIZE + 2.0f;
       drawTextOutlined(res, TextStyle::Label, healthText, textX, healthY, WHITE, BLACK, 1.0f);
     }
-
-    // Hero name at bottom
-    Vector2 nameSize = measureText(res, TextStyle::Label, hero.name.c_str());
-    float nameX = cardX + (HOME_HERO_CARD_W - nameSize.x) / 2.0f;
-    float nameY = cardY + HOME_HERO_CARD_H + 10.0f;
-    // drawTextOutlined(res, TextStyle::Label, hero.name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f);
-    drawText(res, TextStyle::Body, hero.name.c_str(), nameX, nameY, WHITE);
 
     // Locked overlay
     if (isLocked) {
@@ -279,6 +271,15 @@ void drawHeroGrid(
       }
     }
 
+    // Hero name inside the card bottom, after the locked overlay (T040) so
+    // it stays readable on locked cards and consumes no grid row height.
+    {
+      Vector2 nameSize = measureText(res, TextStyle::Label, hero.name.c_str());
+      float nameX = cardX + (HOME_HERO_CARD_W - nameSize.x) / 2.0f;
+      float nameY = cardY + HOME_HERO_CARD_H - 18.0f;
+      drawTextOutlined(res, TextStyle::Label, hero.name.c_str(), nameX, nameY, WHITE, BLACK, 1.0f);
+    }
+
     // Selected highlight border
     if (isSelected && !isLocked && !isDragged) {
       DrawRectangleLinesEx(
@@ -291,16 +292,6 @@ void drawHeroGrid(
       );
     }
   }
-}
-
-void drawStartButton(const ResourceManager& res, const Button& btn) {
-  Color bg = btn.hovered ? Colors::BodyGold : Colors::ButtonGold;
-  DrawRectangleRec(btn.bounds, bg);
-
-  Vector2 textSize = measureText(res, TextStyle::Heading, btn.text.c_str());
-  float textX = btn.bounds.x + (btn.bounds.width - textSize.x) / 2.0f;
-  float textY = btn.bounds.y + (btn.bounds.height - textSize.y) / 2.0f;
-  drawText(res, TextStyle::Heading, btn.text.c_str(), textX, textY, Colors::ButtonText);
 }
 
 void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position) {

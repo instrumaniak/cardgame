@@ -312,6 +312,14 @@ tasks:
       - T038
     phase: 6
     critical: false
+  T040:
+    name: Portrait layout for desktop + Android
+    status: done
+    depends:
+      - T005
+      - T036
+    phase: 7
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

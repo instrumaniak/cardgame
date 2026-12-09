@@ -2,6 +2,10 @@
 
 "Drop the Volunteer" — Roguelike Card Dungeon Crawler
 
+> **Note:** this index is historical (not updated since T031). The
+> authoritative per-task status is `status.yaml` in this directory; phase 7
+> (Android Porting) tasks T036 and T040 are tracked there.
+
 ## How to Use
 
 1. Pick the next uncompleted task from the current phase

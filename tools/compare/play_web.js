@@ -129,13 +129,13 @@ async function main() {
   try {
     browser = await chromium.launch();
     activeBrowser = browser;
-    context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    context = await browser.newContext({ viewport: { width: 540, height: 960 } });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.addInitScript(SEEDED_RANDOM);
     await page.goto(args.url);
-    // The web build shows a fullscreen hint at a 540px viewport. Hide it so it
-    // does not appear in captures or alter layout.
+    // The web build shows a fullscreen hint at some viewport heights. Hide it
+    // so it does not appear in captures or alter layout.
     await page.addStyleTag({ content: '.wrong-height { display: none !important; }' });
     await page.waitForSelector('.home-hero-wrap.unlocked', { timeout: 15000 });
     await page.waitForTimeout(1200);
@@ -205,7 +205,7 @@ async function main() {
 
       let changed = false;
       for (const cardBox of candidates) {
-        await page.mouse.move(heroBox.x + heroBox.width / 2, Math.min(heroBox.y + heroBox.height / 2, 530));
+        await page.mouse.move(heroBox.x + heroBox.width / 2, heroBox.y + heroBox.height / 2);
         await page.mouse.down();
         await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2, { steps: 15 });
         await page.mouse.up();

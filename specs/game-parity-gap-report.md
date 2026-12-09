@@ -2,7 +2,9 @@
 
 ## Method
 
-Captures are produced by `tools/compare/run.sh` at 960×540 with seeded
+Captures are produced by `tools/compare/run.sh` at 540×960 portrait
+(T040, 2026-12-10; earlier landscape 960×540 numbers below are superseded
+and not comparable) with seeded
 randomness on both sides (`Math.random` = 42 on web, `GAME_TEST_SEED=42` on
 C++). Canonical states: `01-home`, `02-board`, `03-play`, `04-level2`,
 `05-win`, `06-lose` (plus `01-home-repeat` self-control). Side-by-side images
@@ -93,3 +95,25 @@ Remaining gaps (deferred, low priority):
 - [x] Home-screen gaps from this report are addressed or explicitly deferred.
 - [x] `make` builds cleanly and `make test` passes (123 cases / 1593 assertions).
 - [ ] Board/gameplay gaps addressed (deferred to the next slice).
+
+## Portrait baseline (T040, 2026-12-10) — supersedes T038 numbers
+
+First portrait run at 540x960 (`tools/compare/run.sh`, rc=0; native board
+drag asserted by capture-hash change). These numbers are **not comparable**
+to the landscape baselines above.
+
+| State | RMSE | Differing pixels (AE) |
+|---|---|---|
+| 01-home | 0.178666 | 195,476 |
+| 02-board | 0.370813 | 510,825 |
+| 03-play | 0.402485 | 511,750 |
+| 04-level2 | 0.377040 | 510,327 |
+| 05-win | 0.240126 | 517,299 |
+| 06-lose | 0.241693 | 517,724 |
+
+Self-control (01-home vs 01-home-repeat): web RMSE 0 / AE 0; C++ RMSE
+0.0106593 / AE 648 (drop-card pulse animation between captures).
+Re-run on the final T040 binary after review fixes (restacked Win/Lose,
+red heart) — win/lose AE improved slightly vs the first portrait run.
+Board/play gaps remain dominated by differing card generation; home is
+the layout/trend signal, as before.

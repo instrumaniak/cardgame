@@ -33,9 +33,10 @@ DOM/CSS behavior, we implement the equivalent in idiomatic raylib/C++.
 | Native input | `xdotool` (XTEST) via Node `child_process` — no ctypes/FFI |
 | Image comparison | ImageMagick `compare`/`convert` (heat map, RMSE, AE) plus agent visual review |
 
-The web viewport is set to 960x540, which is exactly the design resolution, so
-captures compare 1:1. The native run uses the same Xvfb screen size and
-`LIBGL_ALWAYS_SOFTWARE=1` for reproducible Mesa software rendering.
+The web viewport is set to 540x960 portrait (T040; was 960x540), which is
+exactly the design resolution, so captures compare 1:1. The native run uses
+the same Xvfb screen size and `LIBGL_ALWAYS_SOFTWARE=1` for reproducible
+Mesa software rendering.
 
 ## Findings so far
 
@@ -161,3 +162,8 @@ Principles:
   Board content still differs from web because the generators differ.
 - Board three-column/HUD restructure and level/win/lose state hooks are
   deferred; see the gap report's priority order.
+- T040 portrait (2026-12-10): viewport/Xvfb changed to 540x960 and the
+  first portrait baseline was recorded in the gap report (01-home RMSE
+  0.178666/AE 195,476; 02-board 0.370813/510,825; 03-play 0.402485/511,750;
+  04-level2 0.377040/510,327; 05-win 0.240126/517,299; 06-lose
+  0.241693/517,724). Not comparable to the landscape baselines above.

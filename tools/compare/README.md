@@ -73,12 +73,12 @@ All of this lives under `build/`, which is gitignored.
 `play_native.js` drives the game at virtual design coordinates. They are derived
 from the C++ layout code:
 
-- Board origin: `BOARD_X = 280`, active row top `BOARD_ACTIVE_ROW_Y = 184`
-  (`src/core/constants.h`)
-- Board card size: `128x168`, gap `8`, row height `180` (`src/core/constants.h`)
-- Hero pinned at bottom-center: hero `(480, 448)`, active-row middle card `(480, 268)`
-- Home hero grid: first card center `(264, 384)`, drop zone center `(480, 192)`
-  (hero grid gap is 16px, matching the web reference)
+- Board origin: `BOARD_X = 24`, active row top `BOARD_ACTIVE_ROW_Y = 500`
+  (`src/core/constants.h`, portrait 540x960 since T040)
+- Board card size: `148x194`, gap `8`, row height `210` (`src/core/constants.h`)
+- Hero at starting column 1: hero `(254, 807)`, active-row middle card `(254, 597)`
+- Home hero grid (2x2): first card center `(182, 405)`, drop zone center `(270, 192)`
+  (hero grid gap is 16px)
 
 If the layout changes, update the constants at the top of `play_native.js`.
 
@@ -110,9 +110,12 @@ If the layout changes, update the constants at the top of `play_native.js`.
 
 ## Notes
 
-- Captures are 1:1: the web viewport is 960x540, and the C++ window opens at
-  960x540 (`InitWindow(DESIGN_WIDTH, DESIGN_HEIGHT)`) on an equally sized Xvfb
-  screen.
+- Captures are 1:1: the web viewport is 540x960 (portrait since T040), and
+  the C++ window opens at 540x960 (`InitWindow(INITIAL_WINDOW_*)`, equal to
+  `DESIGN_*` today; the desktop small-display clamp does not trigger on the
+  exactly-sized Xvfb screen) on an equally sized Xvfb screen.
+- Portrait captures supersede the T038 landscape baselines in
+  `specs/game-parity-gap-report.md` — the numbers are not comparable.
 - `LIBGL_ALWAYS_SOFTWARE=1` is set for the native run so Mesa's software
   rasterizer produces reproducible frames under Xvfb.
 - `01-home-repeat.png` is captured immediately after `01-home` on both sides;

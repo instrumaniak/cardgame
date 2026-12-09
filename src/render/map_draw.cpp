@@ -119,14 +119,18 @@ void drawMap(
       }
     }
 
+    // Row number below the icon, centered on it — the portrait rail is only
+    // ~50px wide, so side-by-side text clips for 2-digit rows (T040).
     char levelText[16];
     snprintf(levelText, sizeof(levelText), "%d", row + 1);
+    Vector2 levelSize = measureText(res, TextStyle::Label, levelText);
+    float levelX = dst.x + (MAP_ICON_SIZE - levelSize.x) / 2.0f;
     drawText(
       res,
       TextStyle::Label,
       levelText,
-      dst.x + MAP_ICON_SIZE + 4.0f,
-      markerY - 8.0f,
+      levelX,
+      markerY + MAP_ICON_SIZE / 2.0f + 2.0f,
       isActive ? Colors::BodyGold : Colors::DescriptionText
     );
   }

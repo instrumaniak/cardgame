@@ -9,8 +9,8 @@ DIFF="$OUT/diff"
 mkdir -p "$DIFF"
 
 EXPECTED=(01-home 02-board 03-play 04-level2 05-win 06-lose)
-WIDTH=960
-HEIGHT=540
+WIDTH=540
+HEIGHT=960
 EXPECTED_SIZE="${WIDTH}x${HEIGHT}"
 
 check_size() {

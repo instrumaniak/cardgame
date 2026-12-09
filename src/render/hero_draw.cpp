@@ -5,6 +5,8 @@
 #include "core/colors.h"
 #include "core/constants.h"
 #include "core/res_keys.h"
+#include "core/sprite_rects.h"
+#include "core/typography.h"
 #include "raylib.h"
 
 namespace game::render {
@@ -18,7 +20,10 @@ void drawHeroOnBoard(
   float y,
   float scale,
   bool isReady,
-  bool isDragging
+  bool isDragging,
+  int healthCurrent,
+  int healthMax,
+  int shield
 ) {
   float cardW = static_cast<float>(BOARD_CARD_WIDTH);
   float cardH = static_cast<float>(BOARD_CARD_HEIGHT);
@@ -77,6 +82,57 @@ void drawHeroOnBoard(
     };
     Rectangle dstRect = {drawX, drawY, drawW, drawH};
     DrawTexturePro(frameTex, srcRect, dstRect, {0, 0}, 0.0f, tint);
+  }
+
+  // HP (+ shield) on the card, top-left — replaces the old side panel (T040).
+  // Outlined Label text stays readable on the cream card background.
+  constexpr float STAT_ICON_SIZE = 12.0f;
+  constexpr float STAT_PAD = 6.0f;
+  float statX = drawX + STAT_PAD;
+  float statY = drawY + STAT_PAD;
+
+  if (res.hasTex(std::string(TexKeys::Icons))) {
+    const Texture2D& iconsTex = res.tex(std::string(TexKeys::Icons));
+    // The atlas heart is cream-colored for dark backgrounds; tint it red so
+    // it reads on the cream hero card (matches the web reference).
+    Color heartTint = Colors::HeartRed;
+    heartTint.a = tint.a;
+    DrawTexturePro(
+      iconsTex,
+      SpriteRects::Icons::Heart,
+      {statX, statY, STAT_ICON_SIZE, STAT_ICON_SIZE},
+      {0, 0},
+      0.0f,
+      heartTint
+    );
+  }
+
+  char healthText[32];
+  snprintf(healthText, sizeof(healthText), "%d/%d", healthCurrent, healthMax);
+  drawTextOutlined(
+    res,
+    TextStyle::Body,
+    healthText,
+    statX + STAT_ICON_SIZE + 2.0f,
+    statY,
+    tint,
+    Fade(BLACK, tint.a / 255.0f),
+    1.0f
+  );
+
+  if (shield > 0) {
+    char shieldText[32];
+    snprintf(shieldText, sizeof(shieldText), "Shield: %d", shield);
+    drawTextOutlined(
+      res,
+      TextStyle::Body,
+      shieldText,
+      statX,
+      statY + STAT_ICON_SIZE + 2.0f,
+      tint,
+      Fade(BLACK, tint.a / 255.0f),
+      1.0f
+    );
   }
 }
 

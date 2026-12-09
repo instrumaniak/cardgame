@@ -1,4 +1,4 @@
-// src/core/layout.h — Letterbox scaling from 960x540 design resolution
+// src/core/layout.h — Letterbox scaling from 540x960 design resolution
 #pragma once
 
 #include "core/constants.h"

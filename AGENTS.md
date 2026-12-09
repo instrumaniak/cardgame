@@ -52,7 +52,7 @@ docs/android.md # Android toolchain/build/test guide
 ```
 
 ## Task System
-Tasks live in `specs/tasks/`. Each task file (T001-T039) defines:
+Tasks live in `specs/tasks/`. Each task file (T001-T040) defines:
 - Goal, dependencies, spec references
 - Files to create/modify
 - Implementation steps
@@ -77,7 +77,7 @@ Tasks live in `specs/tasks/`. Each task file (T001-T039) defines:
 ## Specs
 - `specs/game/` — Tech-agnostic game logic (10 specs)
 - `specs/raylib-cpp/` — C++ implementation specs (6 specs)
-- `specs/tasks/` — Implementation task breakdown (39 tasks)
+- `specs/tasks/` — Implementation task breakdown (40 tasks)
 
 ## Testing
 - Add unit tests in `src/logic/test_*.cpp` for pure, deterministic logic when it makes sense

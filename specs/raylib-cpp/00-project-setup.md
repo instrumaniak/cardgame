@@ -15,7 +15,7 @@ Set up the raylib C++17 project structure, dependencies, assets, build configura
 4. Configure Makefile for desktop build (debug, release, run, test targets)
 5. Set up .gitignore for raylib/C++ project
 6. System dependencies via apt (nlohmann-json3-dev, doctest-dev)
-7. Screen management at 960x540 design resolution with letterbox scaling
+7. Screen management at 540x960 portrait design resolution with letterbox scaling (T040; was 960x540)
 
 ## Constraints
 - raylib C API only (vendor/raylib/ with libraylib.a), no raylib-cpp wrapper
@@ -196,7 +196,7 @@ save.json
 
 ## Acceptance Criteria
 - [ ] `make` compiles without errors
-- [ ] `make run` launches the game window at 960x540 (letterboxed)
+- [ ] `make run` launches the game window at 540x960 portrait (letterboxed)
 - [ ] All assets listed in assets/ exist on disk
 - [ ] Makefile has debug, run, clean targets
 - [ ] .gitignore covers all temporary and build artifacts

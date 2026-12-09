@@ -17,6 +17,7 @@ using namespace game;
 namespace {
 
 constexpr float HUD_PADDING = 16.0f;
+constexpr float HUD_Y = 12.0f;
 constexpr float SCREEN_SHAKE_INTENSITY = 4.0f;
 
 } // anonymous namespace
@@ -42,25 +43,25 @@ void drawHud(
     }
   }
 
+  // Single-line portrait HUD (T040): Level left, biome centered, gold right.
   float levelX = HUD_PADDING + shakeX;
-  float levelY = HUD_PADDING + shakeY;
+  float hudY = HUD_Y + shakeY;
 
   char levelText[32];
   snprintf(levelText, sizeof(levelText), "Level %d", level);
-  drawText(res, TextStyle::Heading, levelText, levelX, levelY, WHITE);
+  drawText(res, TextStyle::Heading, levelText, levelX, hudY, WHITE);
 
   if (!biomeName.empty()) {
-    drawText(
-      res, TextStyle::Body, biomeName.c_str(), levelX, levelY + 28.0f, Colors::DescriptionText
-    );
+    Vector2 biomeSize = measureText(res, TextStyle::Body, biomeName.c_str());
+    float biomeX = (static_cast<float>(DESIGN_WIDTH) - biomeSize.x) / 2.0f + shakeX;
+    drawText(res, TextStyle::Body, biomeName.c_str(), biomeX, hudY, Colors::DescriptionText);
   }
 
   char goldText[32];
   snprintf(goldText, sizeof(goldText), "%d G", goldEarned);
   Vector2 goldSize = measureText(res, TextStyle::Body, goldText);
   float goldX = static_cast<float>(DESIGN_WIDTH) - goldSize.x - HUD_PADDING + shakeX;
-  float goldY = HUD_PADDING + shakeY;
-  drawText(res, TextStyle::Body, goldText, goldX, goldY, Colors::BodyGold);
+  drawText(res, TextStyle::Body, goldText, goldX, hudY, Colors::BodyGold);
 }
 
 } // namespace game::render

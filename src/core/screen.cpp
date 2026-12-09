@@ -76,6 +76,14 @@ ScreenID ScreenManager::currentId() const {
   return ScreenID::Home;
 }
 
+Color ScreenManager::currentBackgroundColor() const {
+  if (_current != nullptr) {
+    return _current->backgroundColor();
+  }
+
+  return BLACK;
+}
+
 Screen* ScreenManager::getScreen(ScreenID id) {
   return _screens[screenIndex(id)].get();
 }

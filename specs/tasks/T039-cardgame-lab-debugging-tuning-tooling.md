@@ -3,6 +3,12 @@
 ## Status: pending
 ## Phase: 6
 
+> **Resolution note (T040, 2026-12-10):** the design resolution changed from
+> 960x540 landscape to 540x960 portrait. The three "960×540" mentions in this
+> file (design-resolution bullet, ImGui letterboxing note, raw render target)
+> are superseded — reword them to `DESIGN_WIDTH`/`DESIGN_HEIGHT`-relative
+> terms before T039 implementation starts. No other T039 content is affected.
+
 ## Goal
 
 Research and plan development-only tooling for debugging, inspection, tuning, reproduction,

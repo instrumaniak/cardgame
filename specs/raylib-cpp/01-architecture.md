@@ -7,7 +7,7 @@ Define the core architecture: Screen Manager (State Pattern), Resource Manager (
 1. Screen Manager: base class with lifecycle (onEnter/onExit/update/draw), ScreenManager dispatches
 2. Resource Manager: string-keyed cache for textures/sounds/fonts (Flyweight)
 3. Entity composition: plain structs that embed reusable data types (has-a)
-4. Layout: RenderTexture at 960x540 design resolution, letterbox scaling to window
+4. Layout: RenderTexture at 540x960 design resolution, letterbox scaling to window
 5. Input: virtual mouse coordinates, F11/Alt+Enter fullscreen toggle
 6. Screen states: Home, Game, Win, Lose via ScreenID enum
 7. Game status: 7 sub-states inside Game screen (notStarted → lose)
@@ -144,7 +144,7 @@ Keys match filenames without extension (e.g. `"cards"`, `"hit"`, `"pear-soda"`, 
 namespace game {
 
 struct Layout {
-    RenderTexture renderTexture;   // 960x540
+    RenderTexture renderTexture;   // 540x960
     Rectangle dstRect;             // computed letterbox rect in window coords
     float scaleX;
     float scaleY;
@@ -232,16 +232,16 @@ struct VisualEffect {
 namespace game {
 
 // Display
-constexpr int DESIGN_WIDTH = 960;
-constexpr int DESIGN_HEIGHT = 540;
-constexpr int INITIAL_WINDOW_WIDTH = 1280;
-constexpr int INITIAL_WINDOW_HEIGHT = 720;
+constexpr int DESIGN_WIDTH = 540;
+constexpr int DESIGN_HEIGHT = 960;
+constexpr int INITIAL_WINDOW_WIDTH = 540;
+constexpr int INITIAL_WINDOW_HEIGHT = 960;
 constexpr int TARGET_FPS = 60;
 
 // Board layout (virtual pixels)
 constexpr int CARD_WIDTH = 80;
 constexpr int CARD_HEIGHT = 112;
-constexpr int ROW_HEIGHT = 120;
+constexpr int BOARD_ROW_HEIGHT = 210;
 constexpr int SLOTS_PER_ROW = 3;
 
 } // namespace game
@@ -376,7 +376,7 @@ struct Account {
 
 int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(1280, 720, "Drop the Volunteer");
+    InitWindow(540, 960, "Drop the Volunteer"); // portrait (T040), resizable
     SetTargetFPS(60);
 
     game::ResourceManager res;

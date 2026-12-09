@@ -26,6 +26,11 @@ public:
   virtual void update(float dt) = 0;
   virtual void draw() = 0;
   virtual void setSelectedHero(const Hero&) {}
+  // Color used to clear the window outside the letterboxed canvas, so bars
+  // on taller/wider displays blend into the screen background (T040).
+  virtual Color backgroundColor() const {
+    return BLACK;
+  }
 
   void setResources(ResourceManager* res, Layout* layout, ScreenManager* sm) {
     _res = res;
@@ -45,6 +50,7 @@ public:
   void update(float dt);
   void draw();
   ScreenID currentId() const;
+  Color currentBackgroundColor() const;
   Screen* getScreen(ScreenID id);
   void setSelectedHero(ScreenID id, const Hero& hero);
 };

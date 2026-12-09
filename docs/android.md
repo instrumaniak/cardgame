@@ -1,8 +1,9 @@
 # Android edition
 
-T036 ships a landscape, fullscreen, debug-signed APK per ABI. Desktop and
-tests are unchanged in behaviour; the build system migrated to CMake with a
-thin `Makefile` compatibility wrapper.
+T036 ships a fullscreen, debug-signed APK per ABI; T040 turned the shared
+540x960 design canvas portrait on both Android and desktop (previously
+960x540 landscape, and the desktop initial window changed with it). The
+build system migrated to CMake with a thin `Makefile` compatibility wrapper.
 
 ## Toolchain
 
@@ -56,7 +57,9 @@ OUTPUT_APK=... KEYSTORE=... KEEP_WORK=1`.
 App identity: package `com.dropvolunteer.cardgame`, activity
 `.NativeLoader` (`android.app.NativeActivity`, `System.loadLibrary("main")`),
 `android.app.lib_name=main`, `allowBackup=false`, no permissions,
-landscape + fullscreen theme, `exported=true` on the launcher only. The
+portrait + fullscreen theme with `appCategory="game"` (claims the Android 16
+game exemption so the portrait lock holds on ≥600dp screens at
+`targetSdkVersion=36`), `exported=true` on the launcher only. The
 checked-in manifest is production-shaped (`debuggable=false`); the packaging
 script flips `debuggable` to `true` only in its staged copy so local
 `adb`/`run-as` debugging works on the debug-signed artifact.
@@ -141,7 +144,8 @@ adb shell run-as com.dropvolunteer.cardgame ls files   # debuggable debug APK
 
 Check on a real device (both ABIs where possible): first launch creates the
 default account, hero unlock persists across kill + relaunch, a win and a
-loss each persist gold, pause/resume and rotation keep rendering, back
+loss each persist gold, pause/resume keep rendering and the portrait lock
+holds when the phone is rotated, back
 navigates Game/Win/Lose → Home and exits cleanly from Home, corrupt
 `save.json` (planted via `run-as`) is preserved untouched.
 If install fails with a signature mismatch, uninstall the differently-signed
@@ -153,6 +157,18 @@ build first (`adb uninstall`) — never clear user data blindly.
 > persistence, corrupt-save preservation, back-button and pause/resume.
 > arm64-v8a shares the same code/assets and is packaging/ELF-verified;
 > no arm64 device was available for a runtime pass.
+>
+> **T040 (2026-12-10) superseded the landscape lock with portrait** and
+> re-verified on the same Galaxy A10 (Android 11, <600dp phone): portrait
+> lock under forced rotation, tap-select/tap-drop and drag flows, hero at
+> column 0 with inventory strip, Thief/Monster-Eye fog case, mid-game
+> sleep/wake resume, back policy (Game→Home→clean exit), and save
+> persistence across relaunch; 0 asset-load failures in logcat. Arm64
+> remains packaging/ELF-verified only (no device). Android 16 behaviors
+> (game-exemption on ≥600dp screens, predictive back — mitigated by the
+> interim `enableOnBackInvokedCallback=false`, edge-to-edge) are
+> **not** device-verified; split-screen resize is a pinned-raylib
+> limitation (best-effort, waived in T040).
 
 ## Debug vs production
 
@@ -168,6 +184,17 @@ obtained before sharing any build; PearSoda and other assets are likewise
 unverified (see `NOTICE`). None of that is claimed here.
 
 ## Rollback
+
+For a T040-only rollback (portrait → landscape): pre-T040 debug APKs are
+preserved outside `dist/` (which `make clean` wipes) at
+`~/cardgame-rollback-pre-t040/` — arm64-v8a SHA-256
+`a0e8675f1ba8513c1fbbc79800be237c76bb7e49c8e467d65b0c94840a58677d`,
+armeabi-v7a SHA-256
+`64959c82b12b7e1cb05b588eea6a6f925ac30c44b8734cb4f377252ea713c443`.
+Same signature + `versionCode=1` → `adb install -r` downgrades in place;
+save format is unchanged, so either APK reads the same `save.json`.
+Source rollback is `git revert` of the T040 range (shared constants revert
+both platforms at once).
 
 The pre-migration Makefile + `vendor/raylib` are superseded by CMake +
 pinned FetchContent (hashes in `CMakeLists.txt`). Savedata files are

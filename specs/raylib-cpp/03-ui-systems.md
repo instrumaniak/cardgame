@@ -1,16 +1,16 @@
 # spec: raylib-ui-systems
 
 ## Goal
-Implement all drawing functions: HOME screen (hero selection), GAME screen (board + hero panel + HUD), WIN and LOSE overlays. Each screen's draw() uses the ResourceManager and Layout to render correctly at any window size.
+Implement all drawing functions: HOME screen (hero selection), GAME screen (board + hero card + inventory strip + map rail + HUD), WIN and LOSE overlays. Each screen's draw() uses the ResourceManager and Layout to render correctly at any window size.
 
 ## Requirements
-1. HOME screen: title, hero selection grid, start button, gold display
-2. GAME screen: board grid with fog, hero panel, health bar, HUD, inventory
+1. HOME screen: title, hero selection grid, gold display; drag/tap hero onto the drop card to start (no start button)
+2. GAME screen: board grid with fog, hero card with HP/shield, HUD, inventory icons (bottom strip), map rail
 3. Card rendering: correct frame color/sprite per type, face-up/down states
 4. WIN/LOSE screens: title, stats (gold earned, total cards), action buttons
-5. All drawing uses BeginTextureMode(renderTexture) at 960x540, then DrawTexturePro to window
+5. All drawing uses BeginTextureMode(renderTexture) at 540x960 portrait (T040; was 960x540 landscape), then DrawTexturePro to window
 6. Button hit-testing uses virtual mouse coordinates
-7. Health bar: color-coded (green > 60%, yellow > 30%, red)
+7. Hero HP/shield drawn on the hero card (portrait, T040; formerly a side-panel health bar)
 
 ## Constraints
 - Drawing functions take ResourceManager by const ref for texture/sound access
@@ -154,34 +154,31 @@ void drawBoard(const ResourceManager& res, const std::vector<std::vector<CardSlo
   - Active row (where hero is dropping): highlight glow
 - Chest sub-locations: draw as overlays with "chest" header
 
-## Hero Panel
+## Hero Card + Inventory Strip (portrait, T040 — replaces the old left panel)
 
 ```cpp
-// src/render/hero_panel.h
+// src/render/hero_panel.h (filename kept)
 #pragma once
 #include "core/types.h"
 #include "core/resource.h"
 
 namespace game::render {
 
-void drawHeroPanel(const ResourceManager& res, const PlayerState& player,
-                   float x, float y);
+void drawInventoryIcons(const ResourceManager& res,
+                        const std::vector<Card>& items, float x, float y);
 
 } // namespace game::render
 ```
 
-### Panel Layout (left ~30% of screen)
+### Game Screen Layout (540x960 portrait)
 
-- Hero card art (from hero sprite region in cards.png)
-- Hero name
-- Health bar (horizontal, color-coded):
-  - Full bar background (dark gray)
-  - Fill width = (current/max) * barWidth
-  - Color: green > 60%, yellow > 30%, red ≤ 30%
-  - Current/ Max text
-- Shield indicator (blue bar or icon + value)
-- Coin icon + gold amount
-- Inventory: horizontal scroll of item icons (small 32x32)
+- Board: 3 columns x up to 3 visible rows above the hero (148x194 cards)
+- Hero card at the bottom (column follows play), with HP (`heart cur/max`)
+  and `Shield: N` text on the card; no hero name / gold readout in-game
+- Inventory: icon-only strip (34px boxes, first 4 + `+N` badge) in the
+  reserved strip below the hero
+- Map rail: slim right-edge rail (line + type icon + row number below icon)
+- HUD: single top line — Level left, biome centered, gold right
 
 ## HUD Drawing
 
@@ -221,7 +218,6 @@ void drawTitle(const ResourceManager& res, float screenWidth);
 void drawHeroGrid(const ResourceManager& res, const std::vector<Hero>& heroes,
                   const Account& account, float x, float y,
                   int selectedIndex);
-void drawStartButton(const ResourceManager& res, const Button& btn);
 void drawGoldDisplay(const ResourceManager& res, int gold);
 
 } // namespace game::render
@@ -230,12 +226,12 @@ void drawGoldDisplay(const ResourceManager& res, int gold);
 ### HOME Screen Layout
 
 - Title "Drop the Volunteer" centered, big (logo image or PearSoda Title style)
-- 8 hero cards in 2 rows × 4 columns grid
-  - Each shows hero art, name, stats (HP, shield)
+- 4 hero cards (account roster) in 2 rows × 2 columns grid
+  - Each shows hero art, name inside the card bottom, stats (HP, shield)
   - Locked heroes show lock icon + cost
   - Selected hero gets highlight border
 - Gold display: top-right coin icon + amount
-- Start button centered below hero grid
+- No start button: drag a hero onto the drop card, or tap hero then tap drop card, to start
 - Locked hero click → prompt unlock (if enough gold)
 
 ## Input & Interaction (Game Screen)
@@ -322,7 +318,6 @@ HomeScreen::draw():
         ClearBackground(darkBlue)
         render::drawTitle()
         render::drawHeroGrid()
-        render::drawStartButton()
         render::drawGoldDisplay()
     EndTextureMode()
     DrawTexturePro(renderTexture.texture, dstRect, white)
@@ -331,7 +326,9 @@ GameScreen::draw():
     BeginTextureMode(renderTexture)
         ClearBackground(darkBg)
         render::drawBoard()
-        render::drawHeroPanel()
+        render::drawMap()
+        render::drawHeroOnBoard()
+        render::drawInventoryIcons()
         render::drawHud()
         // Win/Lose overlay if status == Win/Lose
         if status == Win: render::drawWinOverlay()
@@ -342,11 +339,11 @@ GameScreen::draw():
 
 ## Acceptance Criteria
 - [ ] All render functions are inside `game::render::` namespace
-- [ ] HOME screen renders title, hero grid (8 heroes), gold, start button
+- [ ] HOME screen renders title, hero grid (4 account heroes, 2x2), gold; drag/tap-drop starts a run
 - [ ] Hero grid shows locked state (lock icon + cost for locked heroes)
 - [ ] GAME screen renders board with correct card face-down/face-up by fog rules
 - [ ] Card frames match type-to-color mapping
-- [ ] Health bar is color-coded (green/yellow/red)
+- [ ] Hero card shows HP/shield text (portrait layout, T040)
 - [ ] Inventory shows item icons
 - [ ] WIN overlay shows full gold; LOSE shows half gold
 - [ ] Buttons respond to virtual mouse clicks

@@ -12,13 +12,14 @@ const { run, spawnManaged, delay } = require('./lib/child');
 const SCRIPT_DIR = __dirname;
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../..');
 
-// Design coordinates from src/core/constants.h and src/screens/game_screen.cpp:
-// web-style board: cards 128x168 + 8 gap at x=280, active row top y=184,
-// hero pinned at bottom-center (480, 448).
-const HOME_HERO = { x: 264, y: 384 };
-const DROP_ZONE = { x: 480, y: 192 };
-const BOARD_HERO = { x: 480, y: 448 };
-const FIRST_CARD = { x: 480, y: 268 };
+// Design coordinates from src/core/constants.h (portrait 540x960, T040):
+// board cards 148x194 + 8 gap at x=24, active row top y=500, hero at
+// starting column 1 centre (254, 807); home grid 2x2 of 160x210 cards at
+// (102, 300), drop card 144x184 with top at y=100 (centre 270,192).
+const HOME_HERO = { x: 182, y: 405 };
+const DROP_ZONE = { x: 270, y: 192 };
+const BOARD_HERO = { x: 254, y: 807 };
+const FIRST_CARD = { x: 254, y: 597 };
 
 const WINDOW_TITLE = 'Drop the Volunteer';
 
@@ -131,6 +132,19 @@ async function capture(outDir, name) {
   throw new Error(`no rendered frame captured for ${name}`);
 }
 
+// Differing-pixel count (ImageMagick AE) between two captures.
+async function differingPixels(fileA, fileB) {
+  const result = await run(
+    'compare', ['-metric', 'AE', fileA, fileB, 'null:'],
+    { timeoutMs: 20000, allowFailure: true },
+  );
+  const match = `${result.stdout} ${result.stderr}`.match(/(\d+)\s*$/);
+  if (!match) {
+    throw new Error(`could not parse compare AE output for ${fileA} vs ${fileB}`);
+  }
+  return Number(match[1]);
+}
+
 async function drag(from, to, steps = 12) {
   const args = [
     'mousemove', '--sync', String(from.x), String(from.y),
@@ -222,10 +236,31 @@ async function main() {
     if (args.state === 'play') {
       await capture(outDir, '02-board');
 
-      // Drag the hero onto the first card of the active row.
+      // Assert the home->game drag landed: a missed drag leaves us on the
+      // home screen, whose only motion is the drop-card pulse (self-control
+      // AE is ~2.7k px; a real screen transition differs by >100k px).
+      const transitionAE = await differingPixels(
+        path.join(outDir, '01-home.png'),
+        path.join(outDir, '02-board.png')
+      );
+      if (transitionAE < 50000) {
+        throw new Error(`native home drag did not start a run (01->02 AE ${transitionAE})`);
+      }
+
+      // Drag the hero onto the middle card of the active row.
       await drag(BOARD_HERO, FIRST_CARD);
       await delay(2000);
       await capture(outDir, STATE_CAPTURES[args.state]);
+
+      // Assert the drop landed (mirrors the web side's board-changed check):
+      // a missed drag leaves a settled board frame unchanged.
+      const playAE = await differingPixels(
+        path.join(outDir, '02-board.png'),
+        path.join(outDir, `${STATE_CAPTURES[args.state]}.png`)
+      );
+      if (playAE < 1000) {
+        throw new Error(`native board drag had no effect (02->03 AE ${playAE})`);
+      }
     } else {
       await delay(1500);
       await capture(outDir, STATE_CAPTURES[args.state]);

@@ -6,6 +6,7 @@
 #include "core/paths.h"
 #include "core/persistence.h"
 #include "core/sfx.h"
+#include "core/typography.h"
 #include "data/game_data.h"
 #include "input/input.h"
 #include "logic/account.h"
@@ -16,8 +17,6 @@ namespace game {
 
 namespace {
 
-constexpr float START_BTN_W = 196.0f;
-constexpr float START_BTN_H = 50.0f;
 constexpr float CLICK_PAD = 4.0f;
 
 std::string slugToDisplayName(const std::string& slug) {
@@ -53,18 +52,14 @@ void HomeScreen::onEnter() {
   _selectedIndex = -1;
   _pulseTime = 0.0f;
   _dragging = false;
+  _dragSourceIndex = -1;
   _dropSlotHover = false;
 
   buildHeroGrid();
-  recalcLayout();
 }
 
-void HomeScreen::recalcLayout() {
-  float dropY = MENU_BAR_H + 60.0f;
-  float heroGridY = dropY + DROP_CARD_H + 16.0f;
-  float btnX = (DESIGN_WIDTH - START_BTN_W) / 2.0f;
-  float btnY = heroGridY + HERO_GRID_ROWS * (HOME_HERO_CARD_H + HERO_GRID_GAP) + 20.0f;
-  _startButton.bounds = {btnX, btnY, START_BTN_W, START_BTN_H};
+Color HomeScreen::backgroundColor() const {
+  return Colors::HomeBg;
 }
 
 void HomeScreen::update(float dt) {
@@ -75,8 +70,6 @@ void HomeScreen::update(float dt) {
   _pulseTime += dt;
 
   Vector2 mousePos = virtualMousePosition(*_layout);
-
-  _startButton.hovered = CheckCollisionPointRec(mousePos, _startButton.bounds);
 
   if (_dragging) {
     handleDragMove(mousePos);
@@ -100,16 +93,27 @@ void HomeScreen::draw() {
   render::drawMenuBar(*_res, DESIGN_WIDTH, _account.gold);
   render::drawHomeTitle(*_res, DESIGN_WIDTH);
 
-  float dropY = MENU_BAR_H + 60.0f;
-  const Hero* selectedHeroPtr = (_selectedIndex >= 0) ? &_heroes[_selectedIndex] : nullptr;
-  render::drawDropCard(*_res, _pulseTime, DESIGN_WIDTH, dropY, selectedHeroPtr, _dropSlotHover);
-
-  float heroGridY = dropY + DROP_CARD_H + 16.0f;
-  render::drawHeroGrid(
-    *_res, _heroes, _account, DESIGN_WIDTH, heroGridY, _selectedIndex, _dragSourceIndex
+  const Hero* selectedHeroPtr =
+    (_selectedIndex >= 0 && _selectedIndex < static_cast<int>(_heroes.size()))
+      ? &_heroes[_selectedIndex]
+      : nullptr;
+  render::drawDropCard(
+    *_res, _pulseTime, DESIGN_WIDTH, HOME_DROP_Y, selectedHeroPtr, _dropSlotHover
   );
 
-  render::drawStartButton(*_res, _startButton);
+  render::drawHeroGrid(*_res, _heroes, HOME_GRID_Y, _selectedIndex, _dragSourceIndex);
+
+  // Discoverability hint in the spare space below the grid (T040 gate): the
+  // tap-select -> tap-drop flow has no button to advertise it.
+  {
+    const char* hint = "Drag a hero onto the card, or tap a hero then tap the card";
+    Vector2 hintSize = render::measureText(*_res, render::TextStyle::Label, hint);
+    float hintX = (DESIGN_WIDTH - hintSize.x) / 2.0f;
+    float hintY = HOME_GRID_Y + HERO_GRID_ROWS * (HOME_HERO_CARD_H + HERO_GRID_GAP) + 8.0f;
+    render::drawTextOutlined(
+      *_res, render::TextStyle::Label, hint, hintX, hintY, Colors::BodyGold, BLACK, 1.0f
+    );
+  }
 
   if (_dragging && _dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
     render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], _dragPosition);
@@ -138,19 +142,8 @@ void HomeScreen::buildHeroGrid() {
 }
 
 void HomeScreen::handleClick(Vector2 mousePos) {
-  if (CheckCollisionPointRec(mousePos, _startButton.bounds)) {
-    if (_selectedIndex >= 0 && !_heroes[_selectedIndex].locked) {
-      _screenManager->setSelectedHero(ScreenID::Game, _heroes[_selectedIndex]);
-      _screenManager->switchTo(ScreenID::Game);
-    }
-    return;
-  }
-
-  float dropY = MENU_BAR_H + 60.0f;
-  float heroGridY = dropY + DROP_CARD_H + 16.0f;
-
-  float totalW = HERO_GRID_COLS * HOME_HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
-  float startX = (DESIGN_WIDTH - totalW) / 2.0f;
+  float heroGridY = HOME_GRID_Y;
+  float startX = HOME_GRID_X;
 
   for (int i = 0; i < HERO_GRID_ROWS * HERO_GRID_COLS; ++i) {
     if (i >= static_cast<int>(_heroes.size())) {
@@ -194,20 +187,25 @@ void HomeScreen::handleClick(Vector2 mousePos) {
 }
 
 void HomeScreen::handleDragStart(Vector2 mousePos) {
-  // Check start button click first
-  if (CheckCollisionPointRec(mousePos, _startButton.bounds)) {
-    if (_selectedIndex >= 0 && !_heroes[_selectedIndex].locked) {
-      _screenManager->setSelectedHero(ScreenID::Game, _heroes[_selectedIndex]);
-      _screenManager->switchTo(ScreenID::Game);
+  // Tap-drop-to-start (T040): pressing the drop card with a selected,
+  // unlocked hero starts the run. Checked before the hero loop.
+  {
+    float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
+    Rectangle dropRect = {dropX, HOME_DROP_Y, DROP_CARD_W, DROP_CARD_H};
+    if (CheckCollisionPointRec(mousePos, dropRect)) {
+      if (
+        _selectedIndex >= 0 && _selectedIndex < static_cast<int>(_heroes.size()) &&
+        !_heroes[_selectedIndex].locked
+      ) {
+        _screenManager->setSelectedHero(ScreenID::Game, _heroes[_selectedIndex]);
+        _screenManager->switchTo(ScreenID::Game);
+      }
+      return;
     }
-    return;
   }
 
-  float dropY = MENU_BAR_H + 60.0f;
-  float heroGridY = dropY + DROP_CARD_H + 16.0f;
-
-  float totalW = HERO_GRID_COLS * HOME_HERO_CARD_W + (HERO_GRID_COLS - 1) * HERO_GRID_GAP;
-  float startX = (DESIGN_WIDTH - totalW) / 2.0f;
+  float heroGridY = HOME_GRID_Y;
+  float startX = HOME_GRID_X;
 
   for (int i = 0; i < HERO_GRID_ROWS * HERO_GRID_COLS; ++i) {
     if (i >= static_cast<int>(_heroes.size())) {
@@ -232,6 +230,11 @@ void HomeScreen::handleDragStart(Vector2 mousePos) {
     };
 
     if (CheckCollisionPointRec(mousePos, cardRect)) {
+      // Tap-select repair (T040): selecting on press makes a plain tap
+      // (press + release without reaching the drop card) leave the hero
+      // selected, so tap-drop-to-start works. Previously _selectedIndex
+      // was only set by the unreachable handleClick select branch.
+      _selectedIndex = i;
       _dragging = true;
       _dragSourceIndex = i;
       _dragOffset = {
@@ -263,9 +266,8 @@ void HomeScreen::handleDragMove(Vector2 mousePos) {
   _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
 
   // Check if dragging over the drop slot
-  float dropY = MENU_BAR_H + 60.0f;
   float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
-  Rectangle dropRect = {dropX, dropY, DROP_CARD_W, DROP_CARD_H};
+  Rectangle dropRect = {dropX, HOME_DROP_Y, DROP_CARD_W, DROP_CARD_H};
 
   Vector2 heroCenter = {_dragPosition.x, _dragPosition.y};
   _dropSlotHover = CheckCollisionPointRec(heroCenter, dropRect);

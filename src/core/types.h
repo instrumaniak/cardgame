@@ -59,9 +59,9 @@ struct CardEffect {
 };
 
 struct Button {
-  Rectangle bounds;
+  Rectangle bounds = {0, 0, 0, 0};
   std::string text;
-  bool hovered;
+  bool hovered = false;
   std::string textureKey;
 };
 

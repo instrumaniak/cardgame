@@ -31,8 +31,10 @@ namespace game {
 
 namespace {
 
-constexpr float BOARD_X = 280.0f;
 constexpr float CLICK_PAD = 4.0f;
+constexpr float INVENTORY_STRIP_X = 8.0f;
+constexpr float INVENTORY_STRIP_Y =
+  static_cast<float>(BOARD_HERO_TOP + BOARD_CARD_HEIGHT) + 12.0f; // below hero, in strip
 constexpr int MAX_LEVEL = 6;
 
 } // anonymous namespace
@@ -454,8 +456,6 @@ void GameScreen::draw() {
     heroScale = HERO_DRAG_SCALE;
   }
 
-  render::drawHeroOnBoard(*_res, _hero, hx, hy, heroScale, isReady, isDragging);
-
   // Played card fades out where it was dropped (active row).
   if (_cardDying && _dyingRow >= 0 && _dyingCol >= 0) {
     float deathT = std::min(_deathTimer / DEATH_DURATION, 1.0f);
@@ -502,9 +502,29 @@ void GameScreen::draw() {
     }
   }
 
-  render::drawHeroPanel(*_res, _game.player, _hero, 0.0f, 0.0f);
+  // Map before hero: a dragged hero (1.25x) paints over the rail instead of
+  // under it; residual overlap at the last column is accepted cosmetic.
   render::drawMap(
     *_res, _game.board, _game.currentRow, MAP_X, MENU_BAR_H, MAP_WIDTH, DESIGN_HEIGHT - MENU_BAR_H
+  );
+
+  render::drawHeroOnBoard(
+    *_res,
+    _hero,
+    hx,
+    hy,
+    heroScale,
+    isReady,
+    isDragging,
+    _game.player.health.current,
+    _game.player.health.max,
+    _game.player.shield.value
+  );
+
+  // Bottom-strip inventory icons (T040; replaces the old left hero panel).
+  // The strip sits below the hero's resting rect at every column.
+  render::drawInventoryIcons(
+    *_res, _game.player.inventory.items, INVENTORY_STRIP_X, INVENTORY_STRIP_Y
   );
 
   std::string biomeName = _game.currentBiome;

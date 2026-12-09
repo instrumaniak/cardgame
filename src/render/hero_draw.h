@@ -13,7 +13,10 @@ void drawHeroOnBoard(
   float y,
   float scale,
   bool isReady,
-  bool isDragging
+  bool isDragging,
+  int healthCurrent,
+  int healthMax,
+  int shield
 );
 
 } // namespace game::render

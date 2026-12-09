@@ -543,6 +543,14 @@ grep -q "targetSdkVersion:'$TARGET_SDK'" "$WORK_ROOT/badging.txt" \
   || die "APK targetSdk mismatch"
 grep -q "native-code: '$ABI'" "$WORK_ROOT/badging.txt" \
   || die "APK native-code mismatch (expected $ABI)"
+if grep -q "uses-permission" "$WORK_ROOT/badging.txt"; then
+  die "APK must not request any permissions"
+fi
+"$AAPT" dump xmltree "$SIGNED_APK" AndroidManifest.xml > "$WORK_ROOT/manifest-xmltree.txt"
+grep -qE "android:screenOrientation\(0x0101001e\)=\(type 0x10\)0x1$" "$WORK_ROOT/manifest-xmltree.txt" \
+  || die "APK screenOrientation must be portrait (0x1)"
+grep -qE "android:appCategory\(0x01010545\)=\(type 0x10\)0x0$" "$WORK_ROOT/manifest-xmltree.txt" \
+  || die "APK appCategory must be game (0x0)"
 
 mkdir -p -- "$(dirname -- "$OUTPUT_APK")"
 cp -- "$SIGNED_APK" "$OUTPUT_APK"

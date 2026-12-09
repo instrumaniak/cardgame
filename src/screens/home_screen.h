@@ -13,7 +13,6 @@ class HomeScreen : public Screen {
   Account _account;
   std::vector<Hero> _heroes;
   int _selectedIndex = -1;
-  Button _startButton;
   data::HeroRegistry _heroReg;
   float _pulseTime = 0.0f;
 
@@ -29,9 +28,9 @@ public:
   void onEnter() override;
   void update(float dt) override;
   void draw() override;
+  Color backgroundColor() const override;
 
 private:
-  void recalcLayout();
   void buildHeroGrid();
   void handleClick(Vector2 mousePos);
   void handleDragStart(Vector2 mousePos);

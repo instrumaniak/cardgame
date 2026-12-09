@@ -15,7 +15,7 @@ namespace {
 
 constexpr Color OVERLAY_COLOR = {0, 0, 0, 150};
 constexpr float BTN_WIDTH = 160.0f;
-constexpr float BTN_HEIGHT = 40.0f;
+constexpr float BTN_HEIGHT = 64.0f; // portrait touch target (T040)
 constexpr float BTN_GAP = 20.0f;
 constexpr float STAT_LINE_HEIGHT = 30.0f;
 
@@ -40,7 +40,7 @@ void drawOverlay(
 
   Vector2 titleSize = measureText(res, TextStyle::Title, config.title);
   float titleX = (screenWidth - titleSize.x) / 2.0f;
-  float titleY = screenHeight * 0.15f;
+  float titleY = screenHeight * 0.32f; // restacked for portrait (T040 gate)
   drawText(res, TextStyle::Title, config.title, titleX, titleY, config.titleColor);
 
   float statY = titleY + titleSize.y + 30.0f;
@@ -72,12 +72,7 @@ void drawOverlay(
     drawStatLine(buf, WHITE);
   }
 
-  float totalBtnWidth = BTN_WIDTH * 2 + BTN_GAP;
-  float btnX = (screenWidth - totalBtnWidth) / 2.0f;
-  float btnY = statY + 20.0f;
-
-  primaryBtn.bounds = {btnX, btnY, BTN_WIDTH, BTN_HEIGHT};
-  mainMenuBtn.bounds = {btnX + BTN_WIDTH + BTN_GAP, btnY, BTN_WIDTH, BTN_HEIGHT};
+  layoutOverlayButtons(res, config.title, primaryBtn, mainMenuBtn, screenWidth, screenHeight);
 
   auto drawBtn = [&](const Button& btn) {
     Color bg = btn.hovered ? Colors::BodyGold : Colors::ButtonGold;
@@ -93,6 +88,25 @@ void drawOverlay(
 }
 
 } // anonymous namespace
+
+void layoutOverlayButtons(
+  const ResourceManager& res,
+  const char* title,
+  Button& primaryBtn,
+  Button& mainMenuBtn,
+  float screenWidth,
+  float screenHeight
+) {
+  // Mirrors drawOverlay's title/stat math exactly (4 stat lines), so bounds
+  // set from onEnter match the drawn buttons before the first frame (T040).
+  Vector2 titleSize = measureText(res, TextStyle::Title, title);
+  float statY = screenHeight * 0.32f + titleSize.y + 30.0f + 4 * STAT_LINE_HEIGHT;
+  float totalBtnWidth = BTN_WIDTH * 2 + BTN_GAP;
+  float btnX = (screenWidth - totalBtnWidth) / 2.0f;
+  float btnY = statY + 20.0f;
+  primaryBtn.bounds = {btnX, btnY, BTN_WIDTH, BTN_HEIGHT};
+  mainMenuBtn.bounds = {btnX + BTN_WIDTH + BTN_GAP, btnY, BTN_WIDTH, BTN_HEIGHT};
+}
 
 void drawWinOverlay(
   const ResourceManager& res,

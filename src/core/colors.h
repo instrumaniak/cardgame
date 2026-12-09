@@ -21,6 +21,7 @@ inline constexpr Color BodyGold = {210, 185, 149, 255};       // #d2b995 — pri
 inline constexpr Color ButtonGold = {180, 158, 126, 255};     // #b49e7e — button default
 inline constexpr Color ButtonText = {43, 42, 36, 255};        // #2b2a24 — button text
 inline constexpr Color CardFront = {244, 227, 203, 255};      // #f4e3cb — card cream
+inline constexpr Color HeartRed = {235, 70, 70, 255};         // HP heart on cream cards
 inline constexpr Color UnlockOverlay = {43, 42, 36, 191};     // rgba(43,42,36,0.75)
 inline constexpr Color DescriptionText = {129, 112, 86, 255}; // #817056
 inline constexpr Color DefeatRed = {200, 60, 60, 255};        // #c83c3c — defeat title
