@@ -22,7 +22,15 @@ struct CardSlot {
   Card card;
   bool revealed;
   bool consumed = false;
+  bool placed = false;
 };
+
+// Only slots explicitly filled during board generation are real cards. Default
+// slots are unused — never infer emptiness from card fields, because legitimate
+// items, chests, biomes and the end card are all zero-valued.
+inline bool isEmptySlot(const CardSlot& slot) {
+  return !slot.placed;
+}
 
 struct VisualEffect {
   EffectType type;

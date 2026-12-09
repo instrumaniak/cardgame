@@ -42,7 +42,7 @@ static GameState makeGame(int rows = 3, int hp = 20, int maxHp = 20) {
 }
 
 static void placeCard(GameState& gs, int row, int col, const Card& card) {
-  gs.board[row][col] = CardSlot{card, false};
+  gs.board[row][col] = CardSlot{card, false, false, true};
 }
 
 TEST_CASE("playCard — validation") {
@@ -278,6 +278,64 @@ TEST_CASE("playCard — end card triggers win") {
   CHECK(gs.goldEarned == 100);
 }
 
+TEST_CASE("isEmptySlot: unused slots vs legitimate zero-value cards") {
+  CardSlot empty;
+  CHECK(isEmptySlot(empty));
+
+  for (CardType type : {CardType::Item, CardType::Place, CardType::Biome, CardType::EndCard}) {
+    CardSlot real;
+    real.card.cardType = type;
+    real.card.value = 0;
+    real.card.slug = "something";
+    real.placed = true;
+    CHECK(!isEmptySlot(real));
+  }
+}
+
+TEST_CASE("playCard — production-shaped end card wins the game") {
+  std::mt19937 rng(42);
+
+  GameState gs = makeGame();
+  Card endCard;
+  endCard.slug = std::string(Cards::End);
+  endCard.cardType = CardType::EndCard;
+  endCard.value = 0;
+  endCard.name = ""; // production makeCard leaves name empty
+  placeCard(gs, 0, 1, endCard);
+  gs.currentRow = 0;
+  gs.currentCol = 1;
+
+  CardEffect effect = playCard(gs, 0, 1, rng);
+  (void)effect;
+  CHECK(gs.status == GameStatus::Win);
+  CHECK(gs.goldEarned == gs.player.gold.amount);
+}
+
+TEST_CASE("playCard — monsterAttacked reflects passive attack outcome") {
+  SUBCASE("monster attack") {
+    std::mt19937 rng(42);
+    GameState gs = makeGame(3);
+    placeCard(gs, 0, 1, makeCard(CardType::Gold, 1, Cards::OneCoin));
+    placeCard(gs, 1, 1, makeCard(CardType::Monster, 3, Cards::Forest));
+
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK(effect.monsterAttacked);
+  }
+
+  SUBCASE("invisibility-cloak dodge") {
+    std::mt19937 rng(42);
+    GameState gs = makeGame(3);
+    gs.player.health.current = 10;
+    gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::InvisibilityCloak));
+    placeCard(gs, 0, 1, makeCard(CardType::Gold, 1, Cards::OneCoin));
+    placeCard(gs, 1, 1, makeCard(CardType::Monster, 3, Cards::Forest));
+
+    CardEffect effect = playCard(gs, 0, 1, rng);
+    CHECK_FALSE(effect.monsterAttacked);
+    CHECK(gs.player.health.current == 10);
+  }
+}
+
 TEST_CASE("checkMonsterPlay — no monster below") {
   std::mt19937 rng(42);
 
@@ -289,6 +347,10 @@ TEST_CASE("checkMonsterPlay — no monster below") {
   checkMonsterPlay(gs, rng);
   CHECK(gs.status == GameStatus::Ready);
   CHECK(gs.currentRow == 1);
+  // An empty slot is not a monster — no passive damage, slot untouched.
+  CHECK(gs.player.health.current == 20);
+  CHECK(isEmptySlot(gs.board[1][1]));
+  CHECK_FALSE(gs.board[1][1].consumed);
 }
 
 TEST_CASE("checkMonsterPlay — monster in row below") {
@@ -303,7 +365,7 @@ TEST_CASE("checkMonsterPlay — monster in row below") {
   gs.currentCol = 1;
   gs.status = GameStatus::HeroDrop;
 
-  checkMonsterPlay(gs, rng);
+  CHECK(checkMonsterPlay(gs, rng));
 
   CHECK(gs.status == GameStatus::Ready);
   CHECK(gs.currentRow == 1);
@@ -324,7 +386,7 @@ TEST_CASE("checkMonsterPlay — invisibility cloak dodges") {
   gs.currentCol = 1;
   gs.status = GameStatus::HeroDrop;
 
-  checkMonsterPlay(gs, rng);
+  CHECK_FALSE(checkMonsterPlay(gs, rng));
 
   CHECK(gs.player.health.current == 10); // no damage taken
   CHECK(gs.status == GameStatus::Ready);

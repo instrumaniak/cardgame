@@ -3,6 +3,7 @@
 
 #include "core/slugs.h"
 
+#include <cctype>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <sstream>
@@ -33,6 +34,56 @@ CardType cardTypeFromString(const std::string& s) {
   if (s == "end")
     return CardType::EndCard;
   return CardType::Item;
+}
+
+std::string displayName(const std::string& slug) {
+  std::string result;
+  bool capitalizeNext = true;
+  for (char c : slug) {
+    if (c == '-' || c == '_') {
+      result += ' ';
+      capitalizeNext = true;
+    } else if (capitalizeNext) {
+      result += static_cast<char>(toupper(static_cast<unsigned char>(c)));
+      capitalizeNext = false;
+    } else {
+      result += c;
+    }
+  }
+  return result;
+}
+
+bool asciiDigit(char c) {
+  return c >= '0' && c <= '9';
+}
+
+std::string replaceInteger(const std::string& text, int from, int to) {
+  if (from == to) {
+    return text;
+  }
+
+  const std::string fromText = std::to_string(from);
+  const std::string toText = std::to_string(to);
+  std::string result;
+  result.reserve(text.size());
+
+  size_t pos = 0;
+  while (pos < text.size()) {
+    bool match = text.compare(pos, fromText.size(), fromText) == 0;
+    if (match) {
+      bool leftBoundary = pos == 0 || !asciiDigit(text[pos - 1]);
+      size_t end = pos + fromText.size();
+      bool rightBoundary = end == text.size() || !asciiDigit(text[end]);
+      if (leftBoundary && rightBoundary) {
+        result += toText;
+        pos = end;
+        continue;
+      }
+    }
+    result += text[pos];
+    ++pos;
+  }
+  return result;
 }
 
 } // anonymous namespace
@@ -118,22 +169,46 @@ Card CardRegistry::getCard(CardType type, int value) const {
 
 Card CardRegistry::getMonster(const std::string& biome, int value) const {
   auto biomeIt = _monsters.find(biome);
-  if (biomeIt != _monsters.end()) {
-    auto valIt = biomeIt->second.find(value);
-    if (valIt != biomeIt->second.end()) {
-      const auto& e = valIt->second;
-      return Card{
-        "",
-        CardType::Monster,
-        e.value,
-        e.name,
-        e.description,
-        e.spriteX,
-        e.spriteY,
-        e.spriteW,
-        e.spriteH
-      };
+  if (biomeIt != _monsters.end() && !biomeIt->second.empty()) {
+    auto& byValue = biomeIt->second;
+    auto valIt = byValue.find(value);
+    const MonsterEntry* entry = nullptr;
+    int sourceValue = value;
+    if (valIt != byValue.end()) {
+      entry = &valIt->second;
+    } else {
+      // Shipped level tables can out-pace per-biome art. Borrow only the
+      // closest available sprite; name/description stay tied to this value.
+      long long bestDistance = -1;
+      for (const auto& kv : byValue) {
+        long long distance = kv.first > value ? static_cast<long long>(kv.first) - value
+                                              : static_cast<long long>(value) - kv.first;
+        if (bestDistance < 0 || distance < bestDistance) {
+          bestDistance = distance;
+          sourceValue = kv.first;
+          entry = &kv.second;
+        }
+      }
     }
+
+    std::string name = entry->name;
+    std::string description = entry->description;
+    if (valIt == byValue.end()) {
+      name = replaceInteger(name, sourceValue, value);
+      description = replaceInteger(description, sourceValue, value);
+    }
+
+    return Card{
+      "",
+      CardType::Monster,
+      value,
+      name,
+      description,
+      entry->spriteX,
+      entry->spriteY,
+      entry->spriteW,
+      entry->spriteH
+    };
   }
   return Card{"", CardType::Monster, value, "", "", 0, 0, 0, 0};
 }
@@ -343,14 +418,24 @@ AllRegistries loadAllRegistries() {
 }
 
 void enrichBoard(
-  std::vector<std::vector<CardSlot>>& board, const CardRegistry& cards, const ItemRegistry& items
+  std::vector<std::vector<CardSlot>>& board,
+  const CardRegistry& cards,
+  const ItemRegistry& items,
+  const std::string& biome
 ) {
   for (auto& row : board) {
     for (auto& slot : row) {
+      if (isEmptySlot(slot)) {
+        continue;
+      }
+
       Card& c = slot.card;
       switch (c.cardType) {
       case CardType::Monster: {
-        Card enriched = cards.getMonster(c.slug, c.value);
+        // Generated monsters carry no biome slug, and bosses carry the "boss"
+        // marker. Both resolve through the board's active biome.
+        const std::string& lookup = (c.slug.empty() || c.slug == Cards::Boss) ? biome : c.slug;
+        Card enriched = cards.getMonster(lookup, c.value);
         if (!enriched.name.empty()) {
           c.name = enriched.name;
           c.description = enriched.description;
@@ -378,6 +463,9 @@ void enrichBoard(
       }
       case CardType::Item:
       case CardType::Drop: {
+        if (c.name.empty() && !c.slug.empty()) {
+          c.name = displayName(c.slug);
+        }
         if (!c.slug.empty() && c.slug != std::string(Cards::Item)) {
           Card enriched = items.getItem(c.slug);
           if (!enriched.name.empty()) {
@@ -388,6 +476,14 @@ void enrichBoard(
             c.spriteW = enriched.spriteW;
             c.spriteH = enriched.spriteH;
           }
+        }
+        break;
+      }
+      case CardType::Place:
+      case CardType::Biome:
+      case CardType::EndCard: {
+        if (c.name.empty() && !c.slug.empty()) {
+          c.name = displayName(c.slug);
         }
         break;
       }

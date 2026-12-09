@@ -85,6 +85,27 @@ TEST_CASE("generateBoard — last row has biome or end card") {
   }
 }
 
+TEST_CASE("generateBoard — placed slots are never confused with unused slots") {
+  for (int level = 1; level <= 6; ++level) {
+    std::mt19937 rng(42);
+    LevelConfig cfg = getLevelConfig(level);
+    auto board = generateBoard(cfg, level, {}, rng);
+
+    int placedCount = 0;
+    for (const auto& row : board.slots) {
+      for (const auto& slot : row) {
+        if (slot.placed) {
+          ++placedCount;
+          CHECK(!isEmptySlot(slot));
+        } else {
+          CHECK(isEmptySlot(slot));
+        }
+      }
+    }
+    CHECK(placedCount > 0);
+  }
+}
+
 TEST_CASE("generateBoard — boss in second-to-last row center") {
   std::mt19937 rng(42);
   LevelConfig cfg = getLevelConfig(1);

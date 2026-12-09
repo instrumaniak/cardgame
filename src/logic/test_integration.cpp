@@ -53,7 +53,7 @@ static GameState makeGame() {
 }
 
 static void placeCard(GameState& gs, int row, int col, const Card& card) {
-  gs.board[row][col] = CardSlot{card, false};
+  gs.board[row][col] = CardSlot{card, false, false, true};
 }
 
 TEST_CASE("integration — cursed shield caps health through monster damage flow") {

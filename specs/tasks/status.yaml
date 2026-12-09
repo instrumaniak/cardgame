@@ -298,6 +298,12 @@ tasks:
     depends: ~
     phase: 6
     critical: false
+  T038:
+    name: web game parity
+    status: done
+    depends: ~
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

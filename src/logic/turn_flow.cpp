@@ -35,7 +35,7 @@ CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   }
 
   auto& slot = board[row][col];
-  if (slot.consumed) {
+  if (isEmptySlot(slot) || slot.consumed) {
     return {};
   }
 
@@ -94,31 +94,31 @@ CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   }
 
   // Check for passive monster attack from the row below
-  checkMonsterPlay(gameState, rng);
+  effect.monsterAttacked = checkMonsterPlay(gameState, rng);
 
   return effect;
 }
 
-void checkMonsterPlay(GameState& gameState, std::mt19937& rng) {
+bool checkMonsterPlay(GameState& gameState, std::mt19937& rng) {
   auto& player = gameState.player;
   auto& board = gameState.board;
 
   int nextRow = gameState.currentRow + 1;
   if (nextRow >= static_cast<int>(board.size())) {
     nextTurn(gameState);
-    return;
+    return false;
   }
 
   auto& nextSlot = board[nextRow][gameState.currentCol];
-  if (nextSlot.consumed || nextSlot.card.cardType != CardType::Monster) {
+  if (isEmptySlot(nextSlot) || nextSlot.consumed || nextSlot.card.cardType != CardType::Monster) {
     nextTurn(gameState);
-    return;
+    return false;
   }
 
   // Invisibility cloak: dodge passive attack when life is even
   if (checkInvisibilityCloak(player.inventory.items, player.health.current)) {
     nextTurn(gameState);
-    return;
+    return false;
   }
 
   // Passive monster attack — resolveMonster calls applyDamage + applyAthelas
@@ -133,6 +133,7 @@ void checkMonsterPlay(GameState& gameState, std::mt19937& rng) {
   nextSlot.card = loot;
 
   nextTurn(gameState);
+  return true;
 }
 
 void nextTurn(GameState& gameState) {

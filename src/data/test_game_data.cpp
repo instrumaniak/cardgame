@@ -1,6 +1,11 @@
 // src/data/test_game_data.cpp — Unit tests for JSON data loading
+#include "core/slugs.h"
 #include "data/game_data.h"
 #include "doctest/doctest.h"
+#include "logic/board_gen.h"
+#include "logic/level_config.h"
+
+#include <random>
 
 using namespace game;
 using namespace game::data;
@@ -125,10 +130,92 @@ TEST_CASE("CardRegistry: getMonster") {
     CHECK(c.name == "Underworld Monster 14");
   }
 
+  SUBCASE("nearest-value fallback keeps name and description for actual value") {
+    Card c = reg.getMonster("underworld", 1);
+    CHECK(c.value == 1);
+    CHECK(c.name == "Underworld Monster 1");
+    CHECK(c.description == "Deals 1 damage");
+    CHECK(c.name != "Underworld Monster 5");
+    CHECK(c.description != "Deals 5 damage");
+    CHECK(c.spriteW > 0);
+    CHECK(c.spriteH > 0);
+  }
+
   SUBCASE("hasMonster checks") {
     CHECK(reg.hasMonster("forest", 5));
     CHECK_FALSE(reg.hasMonster("forest", 0));
     CHECK_FALSE(reg.hasMonster("nonexistent", 5));
+  }
+}
+
+TEST_CASE("enrichBoard: unused slots remain untouched") {
+  CardRegistry cards;
+  cards.loadFromJson(readFile("assets/data/cards.json"));
+  ItemRegistry items;
+  items.loadFromJson(readFile("assets/data/items.json"));
+
+  std::vector<std::vector<CardSlot>> board(1, std::vector<CardSlot>(3));
+  enrichBoard(board, cards, items, std::string(Cards::Forest));
+
+  for (const CardSlot& slot : board[0]) {
+    CHECK(isEmptySlot(slot));
+    CHECK(slot.card.name.empty());
+    CHECK(slot.card.description.empty());
+    CHECK(slot.card.spriteW == 0);
+    CHECK(slot.card.spriteH == 0);
+  }
+}
+
+TEST_CASE("enrichBoard: monsters get sprites from the active biome") {
+  CardRegistry cards;
+  cards.loadFromJson(readFile("assets/data/cards.json"));
+  ItemRegistry items;
+  items.loadFromJson(readFile("assets/data/items.json"));
+
+  std::vector<std::vector<CardSlot>> board(2, std::vector<CardSlot>(3));
+  board[0][0] = CardSlot{Card{"", CardType::Monster, 5, "", "", 0, 0, 0, 0}, false, false, true};
+  board[0][1] = CardSlot{
+    Card{std::string(Cards::Boss), CardType::Monster, 10, "", "", 0, 0, 0, 0}, false, false, true
+  };
+
+  enrichBoard(board, cards, items, std::string(Cards::Abyss));
+
+  CHECK(board[0][0].card.spriteW > 0);
+  CHECK(board[0][0].card.name == "Abyss Monster 5");
+  CHECK(board[0][1].card.spriteW > 0);
+  CHECK(board[0][1].card.name == "Abyss Monster 10");
+}
+
+TEST_CASE("enrichBoard: levels 4-6 monsters and boss get sprites from a fallback biome") {
+  CardRegistry cards;
+  cards.loadFromJson(readFile("assets/data/cards.json"));
+  ItemRegistry items;
+  items.loadFromJson(readFile("assets/data/items.json"));
+
+  for (int level = 4; level <= 6; ++level) {
+    std::mt19937 rng(42);
+    LevelConfig config = logic::getLevelConfig(level);
+    logic::GeneratedBoard result = logic::generateBoard(config, level, {}, rng);
+    enrichBoard(result.slots, cards, items, result.biome);
+
+    int monsterCount = 0;
+    bool sawBoss = false;
+    for (const auto& row : result.slots) {
+      for (const CardSlot& slot : row) {
+        if (!slot.placed || slot.card.cardType != CardType::Monster) {
+          continue;
+        }
+        ++monsterCount;
+        CHECK(slot.card.name != "");
+        CHECK(slot.card.spriteW > 0);
+        if (slot.card.slug == std::string(Cards::Boss)) {
+          sawBoss = true;
+        }
+      }
+    }
+    CHECK(monsterCount > 0);
+    CHECK(sawBoss);
+    CHECK(!result.biome.empty());
   }
 }
 

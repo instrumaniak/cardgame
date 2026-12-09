@@ -19,7 +19,8 @@ CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng);
 // Check for passive monster attack from the row below.
 // Applies damage, ring-of-courage, spawns loot to replace the monster.
 // Sets status to MonsterAttack if a monster was found.
-void checkMonsterPlay(GameState& gameState, std::mt19937& rng);
+// Returns true only when a monster attack actually occurred.
+bool checkMonsterPlay(GameState& gameState, std::mt19937& rng);
 
 // Advance to next turn after card resolution.
 // Checks for death (athelas saves once), advances the row, sets status to Ready.

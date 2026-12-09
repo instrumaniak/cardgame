@@ -55,6 +55,7 @@ struct CardEffect {
   int shieldGained;
   std::string message;
   Sfx soundEffect = Sfx::None;
+  bool monsterAttacked = false;
 };
 
 struct Button {

@@ -20,7 +20,7 @@ StyleDef getStyleDef(TextStyle style) {
   case TextStyle::Title:
     return {FntKeys::PearSoda, 64.0f};
   case TextStyle::HomeTitle:
-    return {FntKeys::PearSoda, 32.0f};
+    return {FntKeys::Zepto, 32.0f};
   case TextStyle::Heading:
     return {FntKeys::Zepto, 24.0f};
   case TextStyle::Body:

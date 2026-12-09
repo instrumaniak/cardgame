@@ -13,6 +13,11 @@ static Card makeCard(CardType type, int value, std::string_view slug = "") {
   return Card{std::string(slug), type, value, "", "", 0, 0, 0, 0};
 }
 
+// A slot filled with a real card.
+static CardSlot placedSlot(Card card) {
+  return CardSlot{std::move(card), false, false, true};
+}
+
 // Pick a random card type based on level rates (excluding monsters for first row)
 static CardType
 pickCardType(const LevelConfig& config, std::mt19937& rng, bool excludeMonsters = false) {
@@ -50,6 +55,13 @@ GeneratedBoard generateBoard(
 ) {
   int totalRows = config.rows;
 
+  // Later levels re-use the current biome. Levels 1-3 supply it explicitly;
+  // levels 4+ and chests fall back to the deepest matching biome so monsters
+  // can still find sprite data.
+  const std::string monsterBiome = availableBiomes.empty()
+                                     ? std::string(level >= 3 ? Cards::Underworld : Cards::Abyss)
+                                     : availableBiomes[0];
+
   // Step 0: Create empty board (rows x 3)
   std::vector<std::vector<CardSlot>> board(totalRows, std::vector<CardSlot>(3));
 
@@ -64,7 +76,7 @@ GeneratedBoard generateBoard(
     std::string slug = weightedPick<std::string>(
       {{std::string(Cards::Chest), 80}, {std::string(Cards::GoldenChest), 20}}, rng
     );
-    board[row][slot] = CardSlot{makeCard(CardType::Place, 0, slug), false};
+    board[row][slot] = placedSlot(makeCard(CardType::Place, 0, slug));
   }
 
   // Step 2: Place items in rows 0..totalRows-3 (avoids last 2 rows)
@@ -75,7 +87,7 @@ GeneratedBoard generateBoard(
     std::uniform_int_distribution<int> slotDist(0, 2);
     int row = rowDist(rng);
     int slot = slotDist(rng);
-    board[row][slot] = CardSlot{makeCard(CardType::Item, 0, Cards::Item), false};
+    board[row][slot] = placedSlot(makeCard(CardType::Item, 0, Cards::Item));
   }
 
   // Step 3: Fill first row (row 0) — no monsters
@@ -86,7 +98,7 @@ GeneratedBoard generateBoard(
     }
     CardType type = pickCardType(config, rng, true);
     int value = pickCardValue(type, config, rng);
-    board[0][col] = CardSlot{makeCard(type, value), false};
+    board[0][col] = placedSlot(makeCard(type, value));
   }
 
   // Step 4: Fill last row — biome cards or end card on level 6
@@ -94,22 +106,22 @@ GeneratedBoard generateBoard(
   result.hasEndCard = (level == 6);
 
   if (level == 6) {
-    board[totalRows - 1][1] = CardSlot{makeCard(CardType::EndCard, 0, Cards::End), false};
-    result.biome = "";
+    board[totalRows - 1][1] = placedSlot(makeCard(CardType::EndCard, 0, Cards::End));
+    result.biome = monsterBiome;
   } else {
-    result.biome = availableBiomes.empty() ? "" : availableBiomes[0];
+    result.biome = monsterBiome;
     int biomeCount = std::min(static_cast<int>(availableBiomes.size()), 3);
     if (biomeCount == 0) {
       // No biomes available — leave last row empty
     } else if (biomeCount == 1) {
-      board[totalRows - 1][1] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[0]), false};
+      board[totalRows - 1][1] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[0]));
     } else if (biomeCount == 2) {
-      board[totalRows - 1][0] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[0]), false};
-      board[totalRows - 1][2] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[1]), false};
+      board[totalRows - 1][0] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[0]));
+      board[totalRows - 1][2] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[1]));
     } else {
-      board[totalRows - 1][0] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[0]), false};
-      board[totalRows - 1][1] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[1]), false};
-      board[totalRows - 1][2] = CardSlot{makeCard(CardType::Biome, 0, availableBiomes[2]), false};
+      board[totalRows - 1][0] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[0]));
+      board[totalRows - 1][1] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[1]));
+      board[totalRows - 1][2] = placedSlot(makeCard(CardType::Biome, 0, availableBiomes[2]));
     }
   }
 
@@ -117,7 +129,7 @@ GeneratedBoard generateBoard(
   int bossRow = totalRows - 2;
   if (!config.monsterValues.empty()) {
     int bossValue = config.monsterValues.back();
-    board[bossRow][1] = CardSlot{makeCard(CardType::Monster, bossValue, Cards::Boss), false};
+    board[bossRow][1] = placedSlot(makeCard(CardType::Monster, bossValue, Cards::Boss));
   }
 
   // Step 6: Fill remaining normal rows with weighted random
@@ -152,7 +164,8 @@ GeneratedBoard generateBoard(
       int col = emptySlots[i];
       CardType type = pickCardType(config, rng);
       int value = pickCardValue(type, config, rng);
-      board[row][col] = CardSlot{makeCard(type, value), false};
+      board[row][col] =
+        placedSlot(makeCard(type, value, type == CardType::Monster ? monsterBiome : ""));
     }
   }
 

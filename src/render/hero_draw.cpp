@@ -20,8 +20,8 @@ void drawHeroOnBoard(
   bool isReady,
   bool isDragging
 ) {
-  float cardW = static_cast<float>(CARD_WIDTH);
-  float cardH = static_cast<float>(CARD_HEIGHT);
+  float cardW = static_cast<float>(BOARD_CARD_WIDTH);
+  float cardH = static_cast<float>(BOARD_CARD_HEIGHT);
   float drawW = cardW * scale;
   float drawH = cardH * scale;
   float drawX = x - drawW / 2.0f;

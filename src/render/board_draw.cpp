@@ -13,13 +13,6 @@ namespace game::render {
 
 using namespace game;
 
-namespace {
-
-constexpr float CARD_GAP = 8.0f;
-constexpr float HIGHLIGHT_PAD = 4.0f;
-
-} // anonymous namespace
-
 void drawBoard(
   const ResourceManager& res,
   const std::vector<std::vector<CardSlot>>& board,
@@ -32,8 +25,8 @@ void drawBoard(
 ) {
   int nbRowsHidden = logic::getNbRowsHidden(items);
   int totalRows = static_cast<int>(board.size());
-  float slotW = static_cast<float>(CARD_WIDTH);
-  float slotH = static_cast<float>(CARD_HEIGHT);
+  float slotW = static_cast<float>(BOARD_CARD_WIDTH);
+  float slotH = static_cast<float>(BOARD_CARD_HEIGHT);
 
   for (int row = 0; row < totalRows; ++row) {
     if (!logic::rowVisible(row, currentRow)) {
@@ -42,24 +35,18 @@ void drawBoard(
 
     bool fogged = logic::rowFog(row, currentRow, nbRowsHidden);
     bool isActive = (row == currentRow);
-    float rowY = y + static_cast<float>(row - currentRow) * static_cast<float>(ROW_HEIGHT);
+    // Web-style layout: current row is lowest, future rows stack above it.
+    float rowY = y - static_cast<float>(row - currentRow) * static_cast<float>(BOARD_ROW_HEIGHT);
 
-    // Active row highlight
-    if (isActive) {
-      float totalW = SLOTS_PER_ROW * slotW + (SLOTS_PER_ROW - 1) * CARD_GAP;
-      DrawRectangleRec(
-        {x - HIGHLIGHT_PAD,
-         rowY - HIGHLIGHT_PAD,
-         totalW + HIGHLIGHT_PAD * 2,
-         slotH + HIGHLIGHT_PAD * 2},
-        Fade(Colors::GoldBg, 0.3f)
-      );
-    }
-
+    // The web reference has no row-wide highlight band; only hovered slots glow.
     int cols = static_cast<int>(board[row].size());
     for (int col = 0; col < cols; ++col) {
       const CardSlot& slot = board[row][col];
-      float cardX = x + col * (slotW + CARD_GAP);
+      float cardX = x + col * (slotW + BOARD_CARD_GAP);
+
+      if (isEmptySlot(slot)) {
+        continue;
+      }
 
       if (slot.consumed) {
         DrawRectangleRec({cardX, rowY, slotW, slotH}, Fade(Colors::DarkBg, 0.5f));

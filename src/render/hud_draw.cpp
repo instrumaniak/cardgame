@@ -22,7 +22,11 @@ constexpr float SCREEN_SHAKE_INTENSITY = 4.0f;
 } // anonymous namespace
 
 void drawHud(
-  const ResourceManager& res, int level, int goldEarned, const std::vector<VisualEffect>& effects
+  const ResourceManager& res,
+  int level,
+  const std::string& biomeName,
+  int goldEarned,
+  const std::vector<VisualEffect>& effects
 ) {
   float shakeX = 0.0f;
   float shakeY = 0.0f;
@@ -44,6 +48,12 @@ void drawHud(
   char levelText[32];
   snprintf(levelText, sizeof(levelText), "Level %d", level);
   drawText(res, TextStyle::Heading, levelText, levelX, levelY, WHITE);
+
+  if (!biomeName.empty()) {
+    drawText(
+      res, TextStyle::Body, biomeName.c_str(), levelX, levelY + 28.0f, Colors::DescriptionText
+    );
+  }
 
   char goldText[32];
   snprintf(goldText, sizeof(goldText), "%d G", goldEarned);

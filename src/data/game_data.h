@@ -123,7 +123,10 @@ std::string readFile(const std::string& path);
 AllRegistries loadAllRegistries();
 
 void enrichBoard(
-  std::vector<std::vector<CardSlot>>& board, const CardRegistry& cards, const ItemRegistry& items
+  std::vector<std::vector<CardSlot>>& board,
+  const CardRegistry& cards,
+  const ItemRegistry& items,
+  const std::string& biome
 );
 
 } // namespace game::data

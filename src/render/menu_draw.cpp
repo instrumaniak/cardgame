@@ -53,17 +53,17 @@ void drawMenuBar(const ResourceManager& res, float screenWidth, int gold) {
 }
 
 void drawHomeTitle(const ResourceManager& res, float screenWidth) {
-  const char* title = "Drop the Volunteer";
+  // Text, font, size and vertical order mirror the web reference.
+  const char* title = "Drop the volunteer";
   Vector2 titleSize = measureText(res, TextStyle::HomeTitle, title);
   float titleX = (screenWidth - titleSize.x) / 2.0f;
-  float titleY = MENU_BAR_H + 20.0f;
-  drawText(res, TextStyle::HomeTitle, title, titleX, titleY, Colors::BodyGold);
+  drawText(res, TextStyle::HomeTitle, title, titleX, HOME_TITLE_Y, Colors::BodyGold);
 
-  const char* subtitle = "Into the Abyss";
-  Vector2 subSize = measureText(res, TextStyle::Label, subtitle);
+  const char* subtitle = "into the abyss";
+  Vector2 subSize = measureText(res, TextStyle::Body, subtitle);
   float subX = (screenWidth - subSize.x) / 2.0f;
-  float subY = titleY + titleSize.y + 4.0f;
-  drawText(res, TextStyle::Label, subtitle, subX, subY, Colors::DescriptionText);
+  float subY = HOME_TITLE_Y + titleSize.y + 2.0f;
+  drawText(res, TextStyle::Body, subtitle, subX, subY, Colors::BodyGold);
 }
 
 void drawDropCard(

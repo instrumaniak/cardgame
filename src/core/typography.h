@@ -11,7 +11,7 @@ namespace render {
 
 enum class TextStyle {
   Title,     // PearSoda 64px — end-game titles
-  HomeTitle, // PearSoda 32px — home screen title
+  HomeTitle, // Zepto 32px — home screen title
   Heading,   // Zepto 24px — subtitles, section headers
   Body,      // Zepto 16px — default text
   CardStat,  // PearSoda 32px — card values, hero stats

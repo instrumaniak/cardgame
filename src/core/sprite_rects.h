@@ -16,6 +16,9 @@ constexpr Rectangle ArrowUp = {0.0f, 16.0f, 16.0f, 16.0f};
 constexpr Rectangle ArrowDown = {16.0f, 16.0f, 16.0f, 16.0f};
 constexpr Rectangle Sword = {32.0f, 16.0f, 16.0f, 16.0f};
 constexpr Rectangle Boot = {48.0f, 16.0f, 16.0f, 16.0f};
+// Web map icons (icons.png): biome at (32,16), place at (48,16).
+constexpr Rectangle Biome = {32.0f, 16.0f, 16.0f, 16.0f};
+constexpr Rectangle Place = {48.0f, 16.0f, 16.0f, 16.0f};
 } // namespace Icons
 
 } // namespace game::SpriteRects

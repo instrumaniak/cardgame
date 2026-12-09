@@ -5,8 +5,11 @@
 #include "core/colors.h"
 #include "core/constants.h"
 #include "core/res_keys.h"
+#include "core/sprite_rects.h"
 #include "core/typography.h"
 #include "raylib.h"
+
+#include <string>
 
 namespace game::render {
 
@@ -20,8 +23,6 @@ constexpr float HERO_ART_Y_OFFSET = 10.0f;
 constexpr float HEALTH_BAR_WIDTH = 200.0f;
 constexpr float HEALTH_BAR_HEIGHT = 16.0f;
 constexpr float SHIELD_BAR_HEIGHT = 12.0f;
-constexpr float ITEM_SIZE = 32.0f;
-constexpr float ITEM_GAP = 4.0f;
 constexpr float SECTION_GAP = 12.0f;
 
 constexpr Color HEALTH_GREEN = {76, 175, 80, 255};
@@ -142,53 +143,68 @@ void drawHeroPanel(
     cursorY += SHIELD_BAR_HEIGHT + SECTION_GAP;
   }
 
-  // Gold display
+  // Inventory — anchored to the bottom, with names and effects like the web.
+  constexpr float INVENTORY_TOP = DESIGN_HEIGHT - 210.0f;
+  constexpr float INVENTORY_BOX_H = 176.0f;
+  constexpr float SMALL_ICON = 12.0f;
+  constexpr int MAX_VISIBLE_ITEMS = 4;
+
+  drawText(res, TextStyle::Body, "Inventory", x + 8.0f, INVENTORY_TOP - 24.0f, Colors::BodyGold);
+
   char goldText[32];
-  snprintf(goldText, sizeof(goldText), "Gold: %d", player.gold.amount);
+  snprintf(goldText, sizeof(goldText), "%d", player.gold.amount);
   Vector2 goldSize = measureText(res, TextStyle::Label, goldText);
-  drawText(
-    res, TextStyle::Label, goldText, x + (PANEL_WIDTH - goldSize.x) / 2, cursorY, Colors::GoldBg
+  float goldX = x + PANEL_WIDTH - 8.0f - goldSize.x - SMALL_ICON - 4.0f;
+  float resourceY = INVENTORY_TOP - 22.0f;
+  drawText(res, TextStyle::Label, goldText, goldX, resourceY, Colors::BodyGold);
+  if (res.hasTex(std::string(TexKeys::Icons))) {
+    const Texture2D& icons = res.tex(std::string(TexKeys::Icons));
+    DrawTexturePro(
+      icons,
+      SpriteRects::Icons::Heart,
+      {goldX + goldSize.x + 4.0f, resourceY, SMALL_ICON, SMALL_ICON},
+      {0, 0},
+      0.0f,
+      WHITE
+    );
+  }
+
+  DrawRectangleRec({x + 8.0f, INVENTORY_TOP, PANEL_WIDTH - 16.0f, INVENTORY_BOX_H}, Colors::DarkBg);
+  DrawRectangleLinesEx(
+    {x + 8.0f, INVENTORY_TOP, PANEL_WIDTH - 16.0f, INVENTORY_BOX_H}, 2.0f, Colors::BodyGold
   );
 
-  cursorY += 22 + SECTION_GAP;
-
-  // Inventory
   const auto& items = player.inventory.items;
-  if (!items.empty()) {
-    Vector2 invLabelSize = measureText(res, TextStyle::Label, "Inventory");
-    drawText(
-      res, TextStyle::Label, "Inventory", x + (PANEL_WIDTH - invLabelSize.x) / 2, cursorY, WHITE
-    );
-    cursorY += 18;
-
-    float totalInvWidth = static_cast<float>(items.size()) * ITEM_SIZE +
-                          static_cast<float>(items.size() - 1) * ITEM_GAP;
-    float invStartX = x + (PANEL_WIDTH - totalInvWidth) / 2;
-
-    if (res.hasTex(std::string(TexKeys::Cards))) {
-      // Clip inventory to panel bounds
-      BeginScissorMode(
-        static_cast<int>(x),
-        static_cast<int>(cursorY),
-        static_cast<int>(PANEL_WIDTH),
-        static_cast<int>(ITEM_SIZE)
-      );
+  float itemY = INVENTORY_TOP + 8.0f;
+  for (int i = 0; i < static_cast<int>(items.size()) && i < MAX_VISIBLE_ITEMS; ++i) {
+    const Card& item = items[i];
+    if (res.hasTex(std::string(TexKeys::Cards)) && item.spriteW > 0 && item.spriteH > 0) {
       const Texture2D& cardsTex = res.tex(std::string(TexKeys::Cards));
-      for (size_t i = 0; i < items.size(); ++i) {
-        const Card& item = items[i];
-        Rectangle itemSrc = {
-          static_cast<float>(item.spriteX),
-          static_cast<float>(item.spriteY),
-          static_cast<float>(item.spriteW),
-          static_cast<float>(item.spriteH)
-        };
-        Rectangle itemDest = {
-          invStartX + static_cast<float>(i) * (ITEM_SIZE + ITEM_GAP), cursorY, ITEM_SIZE, ITEM_SIZE
-        };
-        DrawTexturePro(cardsTex, itemSrc, itemDest, {0, 0}, 0.0f, WHITE);
-      }
-      EndScissorMode();
+      Rectangle src = {
+        static_cast<float>(item.spriteX),
+        static_cast<float>(item.spriteY),
+        static_cast<float>(item.spriteW),
+        static_cast<float>(item.spriteH)
+      };
+      DrawTexturePro(cardsTex, src, {x + 14.0f, itemY, 20.0f, 20.0f}, {0, 0}, 0.0f, WHITE);
     }
+
+    drawText(res, TextStyle::Label, item.name.c_str(), x + 40.0f, itemY, WHITE);
+
+    std::string effect = item.description;
+    bool truncated = false;
+    while (!effect.empty() &&
+           measureText(res, TextStyle::Label, (effect + "...").c_str()).x > PANEL_WIDTH - 60.0f) {
+      effect.pop_back();
+      truncated = true;
+    }
+    if (truncated) {
+      effect += "...";
+    }
+    drawText(
+      res, TextStyle::Label, effect.c_str(), x + 40.0f, itemY + 14.0f, Colors::DescriptionText
+    );
+    itemY += 36.0f;
   }
 }
 
