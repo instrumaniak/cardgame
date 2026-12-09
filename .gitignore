@@ -1,6 +1,6 @@
 # Build outputs
 build*/
-android_build/
+dist/
 *.apk
 *.apks
 *.aab

@@ -1,0 +1,37 @@
+Drop the Volunteer — third-party notices
+=========================================
+
+Code in this repository is published under an all-rights-reserved
+placeholder (see LICENSE) — the project license has not been decided yet.
+Bundled game assets (assets/img, assets/audio, assets/fonts,
+assets/data) were supplied with the recreation-for-study source tree.
+Licence status by asset:
+
+- assets/fonts/Zepto-Regular.ttf — the font file itself embeds:
+  "Copyright (c) 2009 Domenico Mazza. Do not redistribute or modify any
+  components of this font." That term prohibits redistribution as-is:
+  replace this font or obtain the author's permission before sharing any
+  build (including APKs) that bundles it. Local study builds only until then.
+- assets/fonts/PearSoda.ttf — no licence/author notice found embedded in
+  the file (foundry "2ttf"); treat redistribution rights as unverified.
+- Images, audio, and JSON data — no licences embedded; supplied with the
+  recreation tree. Treat redistribution rights as unverified.
+
+Do not redistribute or publish a production build until you have verified
+redistribution rights for every bundled image, sound, font, and JSON data
+file with the rights holders. Original game:
+https://twotinydice.itch.io/forward
+
+Third-party software (see THIRD_PARTY_LICENSES for full texts):
+- raylib 6.0 (zlib/libpng-style licence, Copyright (c) 2013-2026 Ramon
+  Santamaria). Statically linked into libmain.so / desktop binary.
+- nlohmann/json 3.11.3 (MIT, Copyright (c) 2013-2022 Niels Lohmann).
+- doctest 2.4.8 (MIT, Copyright (c) 2016-2023 Viktor Kirilov) — tests only,
+  never shipped in the Android library.
+- Android NDK libc++ (LLVM project, Apache-2.0 with LLVM exceptions) and
+  native_app_glue (Apache-2.0), statically linked for ANDROID_STL=c++_static.
+- Android SDK build-tools (aapt, d8, zipalign, apksigner) are build-time
+  tools only, not redistributed.
+
+Generated files (R.java, classes.dex) are build artifacts and are not
+distributed as source.

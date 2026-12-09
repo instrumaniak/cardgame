@@ -40,7 +40,8 @@ unset.
 ./scripts/build-android-apk.sh armeabi-v7a    # separate per-ABI build
 ```
 
-Outputs `cardgame-<ABI>-debug.apk` in the repo root (git-ignored), prints its
+Outputs `dist/cardgame-<ABI>-debug.apk` (git-ignored; override with
+`OUTPUT_APK=`), prints its
 SHA-256. Pipeline (order matters): CMake `main` target → `lib/<ABI>/libmain.so`
 → stage `assets/` contents to APK `assets/` → `aapt package` (resources +
 `res/values/strings.xml` + generated `R.java`) → `javac` (source 8) → `d8`
@@ -69,7 +70,7 @@ make run             # build + run from repo root
 make debug           # build-debug (Debug)
 make format          # clang-format -i over src/**/*.{cpp,h}
 make format-check    # --dry-run --Werror
-make clean           # removes generated build*/ + android_build/
+make clean           # removes generated build*/ + dist/
 ```
 
 Pure CMake equivalents: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release &&
@@ -132,7 +133,7 @@ Offline/reproducible: point FetchContent at provisioned sources, e.g.
 
 ```bash
 adb devices
-adb install -r cardgame-arm64-v8a-debug.apk
+adb install -r dist/cardgame-arm64-v8a-debug.apk
 adb shell am start -n com.dropvolunteer.cardgame/.NativeLoader
 adb logcat | grep -E "SAVE|RESOURCE"   # persistence + asset diagnostics
 adb shell run-as com.dropvolunteer.cardgame ls files   # debuggable debug APK

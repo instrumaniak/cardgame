@@ -15,7 +15,7 @@ wrapper preserving these commands. Dependencies (raylib 6.0, nlohmann/json
 - `make run` — Build and run
 - `make test` — Run unit tests (doctest, `build-test/run_tests`)
 - `make format` / `make format-check` — clang-format over `src/**`
-- `make clean` — Remove generated `build*/` + `android_build/`
+- `make clean` — Remove generated `build*/` + `dist/`
 - `./scripts/build-android-apk.sh [arm64-v8a|armeabi-v7a]` — debug-signed
   APK (see `docs/android.md`; needs JDK 17 via `JAVA_HOME`)
 

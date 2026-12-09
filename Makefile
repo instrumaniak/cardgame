@@ -56,7 +56,7 @@ test:
 	./build-test/run_tests
 
 clean:
-	rm -rf build*/ android_build
+	rm -rf build*/ dist
 
 format:
 	$(CMAKE_BIN) -S . -B $(BUILD_DIR) $(GENERATOR_ARGS) -DCMAKE_BUILD_TYPE=Release

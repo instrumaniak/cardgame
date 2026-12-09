@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a verified debug-signed APK for one Android ABI (arm64-v8a default).
 # Usage: ./scripts/build-android-apk.sh [arm64-v8a|armeabi-v7a]
-# Output: cardgame-<ABI>-debug.apk in the repository root.
+# Output: dist/cardgame-<ABI>-debug.apk (override with OUTPUT_APK).
 #
 # Environment (all optional except toolchain discovery):
 #   ANDROID_SDK_ROOT / ANDROID_HOME, ANDROID_NDK, JAVA_HOME, CMAKE, NINJA
@@ -241,10 +241,12 @@ check_duplicate_stems() {
 }
 
 # --- Workspace ----------------------------------------------------------------
+# Per-ABI CMake build dir also hosts packaging intermediates (android-stage/)
+# and the final APK goes to dist/ — repo root stays free of build artifacts.
 BUILD_DIR="$REPO_ROOT/build-android-$ABI"
-WORK_ROOT="$REPO_ROOT/android_build/$ABI"
+WORK_ROOT="$BUILD_DIR/android-stage"
 STAGE_DIR="$WORK_ROOT/stage"
-OUTPUT_APK="${OUTPUT_APK:-$REPO_ROOT/cardgame-$ABI-debug.apk}"
+OUTPUT_APK="${OUTPUT_APK:-$REPO_ROOT/dist/cardgame-$ABI-debug.apk}"
 case "$OUTPUT_APK" in
   /*) ;;
   *) OUTPUT_APK="$REPO_ROOT/$OUTPUT_APK" ;;
@@ -255,7 +257,7 @@ cleanup_work() {
     return 0
   fi
   case "$WORK_ROOT" in
-    "$REPO_ROOT"/android_build/*)
+    "$REPO_ROOT"/build-android-*/android-stage)
       rm -rf -- "$WORK_ROOT"
       ;;
     *)
@@ -268,7 +270,7 @@ trap cleanup_work EXIT
 # Wipe staged outputs from any previous (possibly KEEP_WORK/interrupted) run
 # so deleted assets/classes can never leak into a fresh APK. Guarded prefix.
 case "$WORK_ROOT" in
-  "$REPO_ROOT"/android_build/*) ;;
+  "$REPO_ROOT"/build-android-*/android-stage) ;;
   *)
     die "refusing to wipe unexpected work dir: $WORK_ROOT"
     ;;
@@ -372,9 +374,14 @@ fi
 # --- Stage package -------------------------------------------------------------
 cp -R -- "$REPO_ROOT/assets/." "$STAGE_DIR/asset-stage/"
 # Ship licence/notice texts inside the APK (distributees must receive them).
+# LICENSE is optional (project license undecided -> all-rights-reserved
+# placeholder may be replaced or removed); NOTICE/THIRD_PARTY are required.
 mkdir -p -- "$STAGE_DIR/asset-stage/licences"
-cp -- "$REPO_ROOT/LICENSE" "$REPO_ROOT/NOTICE" "$REPO_ROOT/THIRD_PARTY_LICENSES" \
+cp -- "$REPO_ROOT/NOTICE" "$REPO_ROOT/THIRD_PARTY_LICENSES" \
   "$STAGE_DIR/asset-stage/licences/"
+if [[ -f "$REPO_ROOT/LICENSE" ]]; then
+  cp -- "$REPO_ROOT/LICENSE" "$STAGE_DIR/asset-stage/licences/"
+fi
 if [[ -d "$REPO_ROOT/android/res" ]]; then
   cp -R -- "$REPO_ROOT/android/res/." "$STAGE_DIR/res/"
 fi
@@ -487,7 +494,9 @@ while IFS= read -r -d '' asset_file; do
   rel="${asset_file#"$REPO_ROOT"/}"
   require_apk_entry "$rel"
 done < <(find "$REPO_ROOT/assets" -type f -print0)
-require_apk_entry "assets/licences/LICENSE"
+if [[ -f "$REPO_ROOT/LICENSE" ]]; then
+  require_apk_entry "assets/licences/LICENSE"
+fi
 require_apk_entry "assets/licences/NOTICE"
 require_apk_entry "assets/licences/THIRD_PARTY_LICENSES"
 
@@ -495,9 +504,11 @@ require_apk_entry "assets/licences/THIRD_PARTY_LICENSES"
 {
   find "$REPO_ROOT/assets" -type f -printf 'assets/%P\n'
   printf '%s\n' \
-    "assets/licences/LICENSE" \
     "assets/licences/NOTICE" \
     "assets/licences/THIRD_PARTY_LICENSES"
+  if [[ -f "$REPO_ROOT/LICENSE" ]]; then
+    printf '%s\n' "assets/licences/LICENSE"
+  fi
 } | sort -u > "$WORK_ROOT/expected-assets.txt"
 unzip -Z1 "$SIGNED_APK" > "$WORK_ROOT/apk-entries.txt"
 while IFS= read -r entry; do
