@@ -11,9 +11,13 @@ screenshots, and builds side-by-side comparisons and difference heat maps.
 - Playwright with cached browsers (`npx playwright --version` once)
 - `Xvfb` / `xvfb-run`, `xdotool` (XTEST mouse input)
 - ImageMagick (`import`, `compare`, `convert`)
+- CMake 3.25+ and Ninja (the `make` wrapper delegates to CMake; raylib 6.0,
+  nlohmann/json and doctest are fetched pinned by `CMakeLists.txt`)
+- `clang-format` on PATH (or the configure step warns and only the
+  `format`/`format-check` targets fail; building the game does not need it)
 - A built C++ game (`make`)
 
-No extra system packages are needed. Native input is injected with `xdotool`,
+Native input is injected with `xdotool`,
 which uses the same XTEST extension as the former ctypes shim.
 
 ## Workflow

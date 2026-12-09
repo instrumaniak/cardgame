@@ -1,8 +1,50 @@
-build
-vendor
+# Build outputs
+build*/
+android_build/
+*.apk
+*.apks
+*.aab
+*.idsig
 
-# temporily ignore
-assets
+# Generated artifacts
+*.o
+*.so
+*.a
+*.dex
+*.class
+*.jar
+local.properties
+*.local
+.env
+.gradle/
+.cxx/
+.externalNativeBuild/
 
-# User game session saved data
-save.json
+# Legacy vendored dependencies (superseded by pinned FetchContent in T036)
+# Shipped assets/ files ARE tracked (clean checkouts need them); only
+# generated output under build*/ is ignored.
+/vendor/
+
+# Key material; never commit secrets
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+*.pem
+*.pk8
+*.pkcs8
+*.pkcs12
+*.cert
+*.crt
+debug.keystore
+release.keystore
+key.properties
+
+# Runtime data (app-private on Android; untracked on desktop)
+save.json*
+
+# equivalent assets will be replaced later.
+assets/img/
+assets/audio/
+assets/fonts/

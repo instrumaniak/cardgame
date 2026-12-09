@@ -3,15 +3,14 @@
 
 #include "core/colors.h"
 #include "core/constants.h"
+#include "core/paths.h"
+#include "core/persistence.h"
 #include "core/sfx.h"
 #include "data/game_data.h"
 #include "input/input.h"
 #include "logic/account.h"
 #include "raylib.h"
 #include "render/menu_draw.h"
-
-#include <fstream>
-#include <sstream>
 
 namespace game {
 
@@ -45,16 +44,11 @@ ScreenID HomeScreen::id() const {
 }
 
 void HomeScreen::onEnter() {
-  std::ifstream file("save.json");
-  if (file.is_open()) {
-    std::stringstream ss;
-    ss << file.rdbuf();
-    _account = logic::loadAccount(ss.str());
-  } else {
-    _account = logic::createDefaultAccount();
-  }
+  // Checked loader: Missing → default; Valid → saved; Empty/Invalid/Partial/
+  // ReadError → session-only default, original preserved (never overwritten).
+  _account = loadOrCreateAccount();
 
-  _heroReg.loadFromJson(data::readFile("assets/data/heroes.json"));
+  _heroReg.loadFromJson(data::readFile(assetPath("assets/data/heroes.json")));
 
   _selectedIndex = -1;
   _pulseTime = 0.0f;
@@ -176,10 +170,16 @@ void HomeScreen::handleClick(Vector2 mousePos) {
         for (auto& save : _account.heroes) {
           if (save.slug == _heroes[i].slug) {
             if (logic::unlockHero(save, _account)) {
-              _heroes[i].locked = false;
-              std::ofstream file("save.json");
-              if (file.is_open()) {
-                file << logic::saveAccount(_account);
+              if (checkedSaveAccount(_account)) {
+                _heroes[i].locked = false;
+              } else {
+                // Reload from disk (correct whether failure was pre-rename
+                // with the original preserved, or post-rename); never claim
+                // "saved" on failure. The `save` reference may be stale after
+                // reassignment, and it is not used again in this iteration.
+                _account = loadOrCreateAccount();
+                buildHeroGrid();
+                TraceLog(LOG_ERROR, "SAVE: hero unlock not saved; reloaded from disk");
               }
             }
             break;

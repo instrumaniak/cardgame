@@ -2,12 +2,11 @@
 #include "screens/win_screen.h"
 
 #include "core/constants.h"
+#include "core/persistence.h"
 #include "input/input.h"
 #include "logic/account.h"
 #include "raylib.h"
 #include "render/overlay.h"
-
-#include <fstream>
 
 namespace game {
 
@@ -36,14 +35,18 @@ void WinScreen::setResult(const Hero& hero, const Account& account, int goldEarn
   _account = account;
   _goldEarned = goldEarned;
   _score = score;
+  _credited = false;
 }
 
 void WinScreen::onEnter() {
-  logic::addGold(_account, _goldEarned);
+  if (!_credited) {
+    _credited = true;
+    logic::addGold(_account, _goldEarned);
 
-  std::ofstream saveFile("save.json");
-  if (saveFile.is_open()) {
-    saveFile << logic::saveAccount(_account);
+    if (!checkedSaveAccount(_account)) {
+      // Session-only until a later checkpoint succeeds; never claim persisted.
+      TraceLog(LOG_ERROR, "SAVE: win gold not saved; session-only");
+    }
   }
 
   _primaryBtn.text = "Play Again";

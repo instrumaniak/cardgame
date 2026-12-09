@@ -208,3 +208,132 @@ TEST_CASE("save/load round-trip") {
     CHECK(loaded.heroes.size() == 4);
   }
 }
+
+TEST_CASE("classifyAccountJson") {
+  SUBCASE("serialized default account is Valid") {
+    CHECK(classifyAccountJson(saveAccount(createDefaultAccount())) == AccountJsonStatus::Valid);
+  }
+
+  SUBCASE("invalid and truncated JSON is Invalid") {
+    CHECK(classifyAccountJson("not valid json {{{") == AccountJsonStatus::Invalid);
+    CHECK(classifyAccountJson("") == AccountJsonStatus::Invalid);
+    CHECK(classifyAccountJson("{\"gold\":") == AccountJsonStatus::Invalid);
+    CHECK(classifyAccountJson("[1,2]") == AccountJsonStatus::Invalid);
+    CHECK(classifyAccountJson("\"text\"") == AccountJsonStatus::Invalid);
+  }
+
+  SUBCASE("embedded NUL is Invalid") {
+    std::string withNul = "{\"gold\":0}";
+    withNul.push_back('\0');
+    CHECK(classifyAccountJson(withNul) == AccountJsonStatus::Invalid);
+  }
+
+  SUBCASE("valid but incomplete JSON is Partial, not Valid") {
+    CHECK(classifyAccountJson("{}") == AccountJsonStatus::Partial);
+    CHECK(classifyAccountJson("{\"gold\":10}") == AccountJsonStatus::Partial);
+    CHECK(
+      classifyAccountJson("{\"gold\":10,\"config\":{\"lang\":\"en\"}}") ==
+      AccountJsonStatus::Partial
+    );
+  }
+
+  // One fully-valid hero, reused so each defect below is isolated.
+  const std::string validHero = "[{\"slug\":\"thief\",\"locked\":true,\"life\":12,\"life_max\":12,"
+                                "\"shield\":0,\"gold\":0,\"bag\":[],\"cost\":50}]";
+
+  SUBCASE("wrongly typed fields are Partial so originals are preserved") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":\"lots\",\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":" + validHero +
+        ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":1.5,\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":" + validHero +
+        ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("hero missing a required field is Partial") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":0,\"config\":{\"lang\":\"fr\"},\"collection\":{\"heroes\":[{\"slug\":"
+        "\"thief\"}],\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("empty heroes list is Partial (lockout guard)") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":0,\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":[],"
+        "\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("empty hero slug is Partial") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":0,\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":[{\"slug\":"
+        "\"\",\"locked\":true,\"life\":1,\"life_max\":1,\"shield\":0,\"gold\":0,\"bag\":[],"
+        "\"cost\":0}],\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("out-of-range and fractional ints are Partial") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":2147483648,\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":" +
+        validHero + ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":18446744073709551615,\"config\":{\"lang\":\"en\"},\"collection\":"
+        "{\"heroes\":" +
+        validHero + ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":-2147483649,\"config\":{\"lang\":\"en\"},\"collection\":{\"heroes\":" +
+        validHero + ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("escaped NUL in parsed strings is Partial") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":0,\"config\":{\"lang\":\"en\\u0000\"},\"collection\":{\"heroes\":" + validHero +
+        ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("non-object config or collection is Partial") {
+    CHECK(
+      classifyAccountJson(
+        "{\"gold\":0,\"config\":\"en\",\"collection\":{\"heroes\":" + validHero + ",\"cards\":[]}}"
+      ) == AccountJsonStatus::Partial
+    );
+    CHECK(
+      classifyAccountJson("{\"gold\":0,\"config\":{\"lang\":\"en\"},\"collection\":[]}") ==
+      AccountJsonStatus::Partial
+    );
+  }
+
+  SUBCASE("complete French save is Valid and loads French") {
+    Account account = createDefaultAccount();
+    account.gold = 77;
+    account.language = French;
+    const std::string json = saveAccount(account);
+    CHECK(classifyAccountJson(json) == AccountJsonStatus::Valid);
+    CHECK(loadAccount(json).language == French);
+    CHECK(loadAccount(json).gold == 77);
+  }
+}

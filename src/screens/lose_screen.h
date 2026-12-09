@@ -11,6 +11,7 @@ class LoseScreen : public Screen {
   Account _account;
   int _goldEarned = 0;
   int _score = 0;
+  bool _credited = false;
   Button _primaryBtn;
   Button _mainMenuBtn;
 

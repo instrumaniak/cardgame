@@ -14,8 +14,15 @@ Account createDefaultAccount();
 // Serialize account to JSON string
 std::string saveAccount(const Account& account);
 
-// Deserialize account from JSON string
-// Returns empty Account on parse failure
+// Classification for checked persistence. Valid incomplete JSON is Partial;
+// invalid JSON is Invalid. Partial and Invalid originals must not be overwritten.
+enum class AccountJsonStatus { Valid, Partial, Invalid };
+AccountJsonStatus classifyAccountJson(const std::string& json);
+
+// Deserialize account from JSON string.
+// Invalid JSON returns createDefaultAccount(), not an empty Account.
+// Valid incomplete JSON keeps field defaults for present/missing fields; use
+// classifyAccountJson + checked persistence when originals must not be reset.
 Account loadAccount(const std::string& json);
 
 // Unlock a hero: deducts gold and sets locked=false

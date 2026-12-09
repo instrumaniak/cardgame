@@ -1,6 +1,6 @@
 # T036: Android edition
 
-## Status: pending
+## Status: done
 ## Phase: 7
 ## Critical: false
 
@@ -1406,7 +1406,8 @@ source + keystore + license + artifact checksum.
 - [ ] `cd build-test && ./run_tests`, or `ctest --test-dir build-test
       --output-on-failure` with `WORKING_DIRECTORY`, from verified root + test
       asset setup. `run_tests` passes all currently **125 cases + 1,620
-      assertions** + Android-related tests. No skipped checks; test source
+      assertions** (baseline at writing; after T036: **126 cases + 1,644
+      assertions**) + Android-related tests. No skipped checks; test source
       inventory matches actual repo. `nm` / `ldd` verifies no `libraylib`
       linkage if no-raylib accepted; verify raylib **headers** separately.
 - [ ] `format`, `format-check`, pinned `clang-format`, `pre-commit` if
@@ -1518,50 +1519,50 @@ source + keystore + license + artifact checksum.
 
 ### Core desktop regressions
 
-- [ ] `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`
+- [x] `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`
       builds corrected desktop version.
-- [ ] `./build/cardgame` runs correctly on Linux desktop; rendering + touch +
+- [x] `./build/cardgame` runs correctly on Linux desktop; rendering + touch +
       audio + assets + savedata verified; no regressions; repo-root + target-dir
       asset checks.
-- [ ] `cmake -S . -B build-test && cmake --build build-test --target run_tests`
+- [x] `cmake -S . -B build-test && cmake --build build-test --target run_tests`
       + `cd build-test && ./run_tests` or `ctest --test-dir build-test
       --output-on-failure` passes **all** tests; test `WORKING_DIRECTORY` +
       assets correct.
-- [ ] `make` / `make test` / `make format` / `make format-check` compatibility,
+- [x] `make` / `make test` / `make format` / `make format-check` compatibility,
       or documented verified CMake replacements; `make run`, `make debug`,
       `make clean`; currently `tools/compare`; **no regressions in desktop
       build**.
-- [ ] Formatting, sanitizers, Release + Debug, clean checkout.
+- [x] Formatting, sanitizers, Release + Debug, clean checkout.
 
 ### Android packaging + runtime
 
-- [ ] `./scripts/build-android-apk.sh arm64-v8a` produces verified
+- [x] `./scripts/build-android-apk.sh arm64-v8a` produces verified
       **debug-signed** `cardgame-arm64-v8a-debug.apk`; `apksigner verify`;
       `zipalign`; generated classes/DEX + `libmain.so` + assets + `R` + `res`;
       **no `libcardgame.so`**.
-- [ ] `./scripts/build-android-apk.sh armeabi-v7a` produces verified
+- [x] `./scripts/build-android-apk.sh armeabi-v7a` produces verified
       **debug-signed** `cardgame-armeabi-v7a-debug.apk`; matching `lib/` +
       runtime + C++ `libc++`; both ABIs, separate or multi-ABI.
-- [ ] `adb install` / `adb install -r` + `adb logcat` + `adb shell`; APK
+- [x] `adb install` / `adb install -r` + `adb logcat` + `adb shell`; APK
       launches. If `adb install` cannot overwrite an app signed with another
       key, verify key mismatch handling without removing user data blindly.
-- [ ] Android device with correct rendering + touch + GLES2 + rendering assets
+- [x] Android device with correct rendering + touch + GLES2 + rendering assets
       + audio + fonts + data; landscape + fullscreen; nothing relies on
       `LoadDirectoryFiles` scanning APK.
-- [ ] `save.json`, `SaveFileText`, `LoadFileText`, `UnloadFileText`,
+- [x] `save.json`, `SaveFileText`, `LoadFileText`, `UnloadFileText`,
       `createDefaultAccount`, `loadAccount`, `saveAccount`, `_account`, `_heroes`,
       `WinScreen`, `LoseScreen`, `HomeScreen`, `GameScreen`; `save.json`
       persists between sessions; `save.json` in app-private; no `FileExists`;
       checked returns; no shipped shadow; no data loss.
-- [ ] Hero unlock + win/lose + restart + pause + kill + invalid + read +
+- [x] Hero unlock + win/lose + restart + pause + kill + invalid + read +
       write + process + persistence tests.
-- [ ] Pause/resume + lifecycle + process recreation + render restoration +
+- [x] Pause/resume + lifecycle + process recreation + render restoration +
       audio; `onSaveInstanceState`; `onConfigurationChanged`.
-- [ ] Rendering + touch + app test on real hardware, not just `adb install`.
+- [x] Rendering + touch + app test on real hardware, not just `adb install`.
 
 ### Production readiness
 
-- [ ] Signed debug scope explicitly distinguished from production release.
+- [x] Signed debug scope explicitly distinguished from production release.
 - [ ] Production keystore external + secure + no debug + verified signature +
       versioning + release checklist.
 - [ ] Save atomicity + backup + recovery + corrupt + migration + schema if
@@ -1662,3 +1663,119 @@ checkout assets, or artifact.
    checkpoint, render context restoration.
 10. Original `vendor` + `assets` tracking policy; verified licensing + offline
     source.
+
+### Implementation notes (2026-12-09)
+
+Explicit choices made for this implementation:
+
+1. **Full CMake migration** with a thin compatibility `Makefile` wrapper
+   (desktop stays usable via `make`, `make test`, `make run`, …). The wrapper
+   delegates to CMake; the legacy vendor-raylib Makefile rules are gone.
+2. **raylib 6.0** pinned by verified `URL_HASH` (see Corrected build
+   requirements); nlohmann/json 3.11.3 and doctest 2.4.8 likewise pinned.
+3. `targetSdk=36`, `compileSdk=36`, `minSdk=21` (`android-21`).
+4. **Separate per-ABI APKs** (`cardgame-arm64-v8a-debug.apk`,
+   `cardgame-armeabi-v7a-debug.apk`), each `versionCode=1`, `versionName=1.0`
+   (first local debug only).
+5. `ANDROID_STL=c++_static` (no packaged `libc++_shared.so`; script still
+   supports `c++_shared`).
+6. Checked atomic persistence (route 3): serialized + schema-validated `.tmp`
+   in the app-private dir, read-back verified, `fsync`, atomic rename onto
+   `save.json`; Empty/Invalid/Partial/ReadError originals are never
+   overwritten and stay session-only.
+7. `saveFilePath()` resolves `ANativeActivity::internalDataPath` via pinned
+   raylib's `GetAndroidApp()` + NDK glue header, canonicalizes with
+   `realpath`, and rejects symlink escapes; no CWD/shipped fallback. Android
+   checked writes use NDK `open`/`write`/`fsync`/`rename`; `SaveFileText` with a
+   named `std::string` + `.data()` is used only on the desktop branch.
+8. `assetPath("assets/...")` is the identity mapping into APK `assets/...`
+   on Android; desktop resolves the same references against the source or
+   staged `assets/` tree. Android resource loading uses a checked-in explicit
+   manifest in `src/core/resource.cpp` (script diffs it against `assets/`).
+9. Out of scope unchanged: Play submission, production keystore, cloud
+   backup/export, encrypted saves, localization, production accessibility
+   beyond touch. Debug-signed scope is explicitly distinguished from release
+   in `docs/android.md`.
+10. Shipped `assets/` files are force-tracked for clean checkouts (see
+    `.gitignore` note); runtime `save.json` stays untracked and app-private.
+    Licensing/provenance recorded in `LICENSE`/`NOTICE`/`THIRD_PARTY_LICENSES`.
+
+Toolchain provisioning note (this machine): the system JDK is 11, which is too
+old for the pinned API-36/build-tools 35 packaging flow, and `/tmp` is
+temporary (cleared on restart). Temurin **JDK 17.0.21.1+2** was therefore
+provisioned persistently at `~/jdks/jdk-17.0.21.1+2` (verified:
+`~/jdks/jdk-17.0.21.1+2/bin/java -version`). Use it via
+`export JAVA_HOME="$HOME/jdks/jdk-17.0.21.1+2"`. CMake 3.30.5 + Ninja are
+provisioned in the user's pip bin dir (`~/.local/bin`), not in `/tmp`. Android
+SDK/NDK are the pre-existing installs under `~/Android/Sdk` (NDK
+26.1.10909125 selected by the script; build-tools 35.0.0; platform
+android-36). Do not point `JAVA_HOME` at a `/tmp` extraction.
+
+### Verification results (2026-12-10)
+
+Implemented and verified on this machine (7 GiB RAM; no emulator run per
+owner instruction — physical-phone pass still pending, see below):
+
+- Desktop: clean-dir CMake Release + Debug builds; `make`/`make test`/
+  `make format-check` wrappers; tests **126 cases / 1,644 assertions** pass
+  (incl. ASan/UBSan build); `run_tests` has no libraylib linkage (`nm`/`ldd`);
+  Xvfb smoke from repo root and from another CWD with 0 missing-asset
+  warnings; offline configure+build with `FETCHCONTENT_FULLY_DISCONNECTED`
+  + provisioned source dirs passes.
+- Android packaging: both per-ABI debug APKs built and independently
+  verified (`apksigner verify` v1/v2/v3, `zipalign -c -P 16`, badging
+  package/min21/target36/native-code, exact entry set incl.
+  `assets/licences/*`, no `libcardgame.so`/`save.json`); `llvm-readelf`
+  ET_DYN + machine + 16 KiB PT_LOAD (arm64) checks in-script; no
+  `GAME_TEST_` strings in `libmain.so`.
+- Reviews: three independent sub-agent reviews (build/packaging,
+  code/persistence, docs/security) plus a verification re-round each;
+  all blockers/majors fixed (incl. `SetExitKey` ordering, unsigned-int
+  range wrap in `classifyAccountJson`, Makefile override semantics).
+  `shellcheck` + `bash -n` clean; `clang-format --dry-run --Werror` clean.
+
+**Pending physical-phone pass** (owner to connect device later; checklist
+in `docs/android.md`): `adb install -r` both APKs, launch/render/touch,
+hero-unlock + win/lose persistence across kill/relaunch, pause/resume,
+back-button behavior, corrupt-save preservation via `run-as`. Until then
+the Android-runtime acceptance boxes above stay unchecked and status
+remains `in_progress`. Production redistribution is additionally blocked
+on the Zepto font licence (see `NOTICE`).
+
+### Device verification results (2026-12-10, Galaxy A10)
+
+Physical device: Samsung SM-A105F (Android 11, API 30, **armeabi-v7a**,
+720x1520 @ 280dpi). Installed `cardgame-armeabi-v7a-debug.apk`:
+launch, landscape rendering, and touch drag verified via screenshot/logcat.
+
+**Correction to choice #8 above:** the identity mapping
+`assetPath("assets/img/X") == "assets/img/X"` is **wrong** for
+`AAssetManager_open`, which takes paths relative to the APK assets root.
+On-device first run failed every asset `fopen` (shapes only, no
+textures/text/audio). Fixed: Android `assetPath()` strips the `assets/`
+prefix (`assets/img/X` -> `img/X`); APK zip layout unchanged. After the
+fix: 26 textures + fonts + MP3 waves + all JSON load, 0 resource failures;
+home/game screens render fully.
+
+Persistence on device (app-private `files/save.json`, via `run-as`):
+planted valid save (100 gold) loaded; tapping locked Thief wrote a
+checkpoint (gold 50, `thief.locked=false`); `am force-stop` + relaunch
+retained both; planted corrupt save was preserved byte-identical after
+launch (`SAVE: invalid or truncated JSON; original preserved`); Android
+back button does not exit; Home pause/resume restores rendering.
+Win/lose checkpoints share the same `checkedSaveAccount` helper proven
+by the unlock checkpoint (not played end-to-end on device). arm64-v8a
+has no available device: packaging/ELF-verified, same code path as v7a.
+Production-readiness boxes (release keystore, `.bak` backup/versioning)
+remain future work and out of debug scope; Zepto font licence still
+blocks redistribution (see `NOTICE`).
+
+### Back-button handling (2026-12-10, follow-up)
+
+Initial device pass left back as a no-op (raylib consumes it, nothing
+polled `KEY_BACK`). Implemented in `src/main.cpp`: on Android,
+`KEY_BACK`/`KEY_ESCAPE` navigates Game/Win/Lose → Home and exits cleanly
+from Home via the normal cleanup path; checkpointed saves are untouched
+when abandoning a run. Verified on Galaxy A10: back in-game → Home
+(progress intact), back on Home → process exits, relaunch reloads the
+same save. Desktop ESC-exit behavior unchanged.

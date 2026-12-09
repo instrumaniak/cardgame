@@ -6,11 +6,18 @@ Player drops a hero through a grid of cards, fighting monsters,
 collecting items, and reaching the end card to win.
 
 ## Build Commands
-- `make` — Release build (C++17, -O2)
-- `make debug` — Debug build (-g -O0 -DDEBUG)
+CMake is the real build system (T036); `Makefile` is a thin compatibility
+wrapper preserving these commands. Dependencies (raylib 6.0, nlohmann/json
+3.11.3, doctest 2.4.8) are pinned FetchContent with verified hashes — no
+`vendor/` tree.
+- `make` — Release build (CMake/Ninja -> `build/cardgame`)
+- `make debug` — Debug build (`build-debug/`)
 - `make run` — Build and run
-- `make test` — Run unit tests (doctest)
-- `make clean` — Remove build artifacts
+- `make test` — Run unit tests (doctest, `build-test/run_tests`)
+- `make format` / `make format-check` — clang-format over `src/**`
+- `make clean` — Remove generated `build*/` + `android_build/`
+- `./scripts/build-android-apk.sh [arm64-v8a|armeabi-v7a]` — debug-signed
+  APK (see `docs/android.md`; needs JDK 17 via `JAVA_HOME`)
 
 ## Code Style
 Follow `specs/raylib-cpp/05-coding-style.md`. Key rules:
@@ -32,17 +39,20 @@ Follow `specs/raylib-cpp/05-coding-style.md`. Key rules:
 ## Directory Structure
 ```
 src/
-├── core/       # ScreenManager, ResourceManager, Layout, types
+├── core/       # ScreenManager, ResourceManager, Layout, types, paths/persistence
 ├── screens/    # Screen implementations
 ├── logic/      # Pure game logic (zero raylib)
 ├── render/     # Drawing functions (zero logic)
 ├── data/       # JSON deserialization
 ├── anim/       # Easing and animation
 └── input/      # Input abstraction
+android/        # AndroidManifest.xml, NativeLoader.java, res/
+scripts/        # build-android-apk.sh
+docs/android.md # Android toolchain/build/test guide
 ```
 
 ## Task System
-Tasks live in `specs/tasks/`. Each task file (T001-T032) defines:
+Tasks live in `specs/tasks/`. Each task file (T001-T039) defines:
 - Goal, dependencies, spec references
 - Files to create/modify
 - Implementation steps
@@ -67,7 +77,7 @@ Tasks live in `specs/tasks/`. Each task file (T001-T032) defines:
 ## Specs
 - `specs/game/` — Tech-agnostic game logic (10 specs)
 - `specs/raylib-cpp/` — C++ implementation specs (6 specs)
-- `specs/tasks/` — Implementation task breakdown (32 tasks)
+- `specs/tasks/` — Implementation task breakdown (39 tasks)
 
 ## Testing
 - Add unit tests in `src/logic/test_*.cpp` for pure, deterministic logic when it makes sense

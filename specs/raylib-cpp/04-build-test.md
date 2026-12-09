@@ -1,5 +1,11 @@
 # spec: raylib-build-test
 
+> **Superseded in part by T036 (2026-12-09):** CMake/CTest workflow (tests
+> use raylib headers only, never link libraylib); see the Amendment at the
+> end of this file, `docs/android.md`, and
+> `specs/tasks/T036-android-edition.md`. The body below is retained as the
+> pre-migration baseline.
+
 ## Goal
 Define testing strategy, build targets, sound integration, animation system, and polish requirements.
 
@@ -430,3 +436,14 @@ VisualEffect is defined in `core/entities.h` (see 01-architecture.md). It stores
 - [ ] Fullscreen toggle works (F11 / Alt+Enter)
 - [ ] FPS counter optional (debug mode only)
 - [ ] Window title shows "Drop the Volunteer"
+
+## Amendment — T036 CMake/CTest workflow (2026-12-09)
+
+Superseded by T036 where contradictory: tests build via CMake/CTest
+(`cmake -S . -B build-test && cmake --build build-test --target run_tests`,
+then `./build-test/run_tests` or `ctest --test-dir build-test`), still with
+`DOCTEST_CONFIG_IMPLEMENT` + custom main in `src/test_main.cpp` and **no
+libraylib linkage** (raylib headers only, via the target's interface include
+directories; verified with `nm`/`ldd`). `make test` remains available through
+the compatibility wrapper. `format`/`format-check` are CMake custom targets
+over recursive `src/**/*.cpp|h` (no shell globstar). See `docs/android.md`.

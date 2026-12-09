@@ -1,12 +1,18 @@
 // src/data/game_data.cpp — JSON data loading and registry implementation
 #include "data/game_data.h"
 
+#include "core/paths.h"
 #include "core/slugs.h"
 
 #include <cctype>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <sstream>
+
+#ifdef PLATFORM_ANDROID
+#include "raylib.h"
+#endif
 
 using json = nlohmann::json;
 
@@ -89,12 +95,45 @@ std::string replaceInteger(const std::string& text, int from, int to) {
 } // anonymous namespace
 
 std::string readFile(const std::string& path) {
-  std::ifstream file(path);
+#ifdef PLATFORM_ANDROID
+  // Shipped reads only. Non-asset relative paths would fall through raylib's
+  // fopen wrapper to app-private/CWD and must never be readable here.
+  // Accept both "assets/data/x.json" (pre-mapping) and "data/x.json"
+  // (post-assetPath mapping); assetPath() produces the AAsset-relative form.
+  if (
+    path.empty() || path[0] == '/' || path[0] == '\\' ||
+    (path.rfind(std::string(kAssetRoot) + "/", 0) != 0 && path.rfind("img/", 0) != 0 &&
+     path.rfind("data/", 0) != 0 && path.rfind("audio/", 0) != 0 && path.rfind("fonts/", 0) != 0)
+  ) {
+    return "";
+  }
+  const std::string resolved = assetPath(path);
+  if (resolved.empty()) {
+    return "";
+  }
+  // Exception-safe form: copy before unload; UnloadFileText (never free()).
+  std::unique_ptr<char, decltype(&UnloadFileText)> raw(
+    LoadFileText(resolved.c_str()), &UnloadFileText
+  );
+  if (!raw) {
+    return "";
+  }
+  return std::string(raw.get());
+#else
+  std::string resolved = path;
+  if (path.rfind(std::string(kAssetRoot) + "/", 0) == 0) {
+    resolved = assetPath(path);
+    if (resolved.empty()) {
+      return "";
+    }
+  }
+  std::ifstream file(resolved);
   if (!file.is_open())
     return "";
   std::stringstream ss;
   ss << file.rdbuf();
   return ss.str();
+#endif
 }
 
 void CardRegistry::loadFromJson(const std::string& jsonStr) {
@@ -409,11 +448,11 @@ std::vector<std::string> BiomeRegistry::getBiomesForLevel(int level) const {
 
 AllRegistries loadAllRegistries() {
   AllRegistries regs;
-  regs.cards.loadFromJson(readFile("assets/data/cards.json"));
-  regs.items.loadFromJson(readFile("assets/data/items.json"));
-  regs.heroes.loadFromJson(readFile("assets/data/heroes.json"));
-  regs.levels.loadFromJson(readFile("assets/data/levels.json"));
-  regs.biomes.loadFromJson(readFile("assets/data/biomes.json"));
+  regs.cards.loadFromJson(readFile(assetPath("assets/data/cards.json")));
+  regs.items.loadFromJson(readFile(assetPath("assets/data/items.json")));
+  regs.heroes.loadFromJson(readFile(assetPath("assets/data/heroes.json")));
+  regs.levels.loadFromJson(readFile(assetPath("assets/data/levels.json")));
+  regs.biomes.loadFromJson(readFile(assetPath("assets/data/biomes.json")));
   return regs;
 }
 

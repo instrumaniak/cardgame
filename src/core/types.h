@@ -67,17 +67,17 @@ struct Button {
 
 struct HeroSave {
   std::string slug;
-  bool locked;
-  int life;
-  int lifeMax;
-  int shield;
-  int gold;
+  bool locked = true;
+  int life = 0;
+  int lifeMax = 0;
+  int shield = 0;
+  int gold = 0;
   std::vector<std::string> bag;
-  int cost;
+  int cost = 0;
 };
 
 struct Account {
-  int gold;
+  int gold = 0;
   std::vector<HeroSave> heroes;
   std::string language;
 };

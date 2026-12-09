@@ -2,12 +2,11 @@
 #include "screens/lose_screen.h"
 
 #include "core/constants.h"
+#include "core/persistence.h"
 #include "input/input.h"
 #include "logic/account.h"
 #include "raylib.h"
 #include "render/overlay.h"
-
-#include <fstream>
 
 namespace game {
 
@@ -36,15 +35,18 @@ void LoseScreen::setResult(const Hero& hero, const Account& account, int goldEar
   _account = account;
   _goldEarned = goldEarned;
   _score = score;
+  _credited = false;
 }
 
 void LoseScreen::onEnter() {
-  int halfGold = _goldEarned / 2;
-  logic::addGold(_account, halfGold);
+  if (!_credited) {
+    _credited = true;
+    int halfGold = _goldEarned / 2;
+    logic::addGold(_account, halfGold);
 
-  std::ofstream saveFile("save.json");
-  if (saveFile.is_open()) {
-    saveFile << logic::saveAccount(_account);
+    if (!checkedSaveAccount(_account)) {
+      TraceLog(LOG_ERROR, "SAVE: lose gold not saved; session-only");
+    }
   }
 
   _primaryBtn.text = "Play Again";

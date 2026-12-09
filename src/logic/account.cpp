@@ -5,6 +5,8 @@
 #include "core/slugs.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <nlohmann/json.hpp>
 
 using json = nlohmann::json;
@@ -105,6 +107,127 @@ std::string saveAccount(const Account& account) {
   j[std::string(JsonKeys::Collection)][std::string(JsonKeys::Heroes)] = heroesArr;
   j[std::string(JsonKeys::Collection)][std::string(JsonKeys::Cards)] = json::array();
   return j.dump(2);
+}
+
+namespace {
+
+bool jsonIntInRange(const json& value) {
+  // NOTE: is_number_integer() is also true for unsigned storage in nlohmann,
+  // so the unsigned check must come first (else UINT64_MAX wraps to -1).
+  if (value.is_number_unsigned()) {
+    const auto n = value.get<json::number_unsigned_t>();
+    return n <= static_cast<json::number_unsigned_t>(std::numeric_limits<int>::max());
+  }
+  if (value.is_number_integer()) {
+    const auto n = value.get<json::number_integer_t>();
+    return n >= static_cast<json::number_integer_t>(std::numeric_limits<int>::min()) &&
+           n <= static_cast<json::number_integer_t>(std::numeric_limits<int>::max());
+  }
+  return false;
+}
+
+bool hasJsonKey(const json& object, const std::string& key) {
+  return object.is_object() && object.find(key) != object.end();
+}
+
+bool requiredString(const json& object, const std::string& key) {
+  if (!hasJsonKey(object, key) || !(*object.find(key)).is_string()) {
+    return false;
+  }
+  // Reject parsed U+0000 too (raw-text scan alone misses "" escapes).
+  return (*object.find(key)).get<std::string>().find('\0') == std::string::npos;
+}
+
+bool requiredInt(const json& object, const std::string& key) {
+  return hasJsonKey(object, key) && jsonIntInRange(*object.find(key));
+}
+
+bool requiredBool(const json& object, const std::string& key) {
+  return hasJsonKey(object, key) && (*object.find(key)).is_boolean();
+}
+
+bool requiredStringArray(const json& object, const std::string& key) {
+  if (!hasJsonKey(object, key) || !(*object.find(key)).is_array()) {
+    return false;
+  }
+  for (const auto& item : *object.find(key)) {
+    if (!item.is_string() || item.get<std::string>().find('\0') != std::string::npos) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // anonymous namespace
+
+AccountJsonStatus classifyAccountJson(const std::string& jsonStr) {
+  if (jsonStr.find('\0') != std::string::npos) {
+    return AccountJsonStatus::Invalid;
+  }
+
+  const json j = json::parse(jsonStr, nullptr, false);
+  if (j.is_discarded() || !j.is_object()) {
+    return AccountJsonStatus::Invalid;
+  }
+
+  bool complete = true;
+
+  if (!requiredInt(j, std::string(JsonKeys::Gold))) {
+    complete = false;
+  }
+
+  const std::string configKey = std::string(JsonKeys::Config);
+  if (!hasJsonKey(j, configKey) || !(*j.find(configKey)).is_object()) {
+    complete = false;
+  } else {
+    const json& config = *j.find(configKey);
+    if (!requiredString(config, std::string(JsonKeys::Lang))) {
+      complete = false;
+    }
+  }
+
+  const std::string collectionKey = std::string(JsonKeys::Collection);
+  if (!hasJsonKey(j, collectionKey) || !(*j.find(collectionKey)).is_object()) {
+    complete = false;
+  } else {
+    const json& collection = *j.find(collectionKey);
+    const std::string heroesKey = std::string(JsonKeys::Heroes);
+    const std::string cardsKey = std::string(JsonKeys::Cards);
+
+    if (!requiredStringArray(collection, cardsKey)) {
+      complete = false;
+    }
+    if (!hasJsonKey(collection, heroesKey) || !(*collection.find(heroesKey)).is_array()) {
+      complete = false;
+    } else if ((*collection.find(heroesKey)).empty()) {
+      // An empty hero list is a lockout (no heroes to play, re-saved forever);
+      // treat as Partial so the original is preserved for manual recovery.
+      complete = false;
+    } else {
+      for (const auto& hero : *collection.find(heroesKey)) {
+        if (!hero.is_object()) {
+          complete = false;
+          continue;
+        }
+
+        if (
+          !requiredString(hero, std::string(JsonKeys::Slug)) ||
+          hero.value(std::string(JsonKeys::Slug), "").empty() ||
+          !requiredBool(hero, std::string(JsonKeys::Locked)) ||
+          !requiredInt(hero, std::string(JsonKeys::Life)) ||
+          !requiredInt(hero, std::string(JsonKeys::LifeMax)) ||
+          !requiredInt(hero, std::string(JsonKeys::Shield)) ||
+          !requiredInt(hero, std::string(JsonKeys::Gold)) ||
+          !requiredStringArray(hero, std::string(JsonKeys::Bag)) ||
+          !requiredInt(hero, std::string(JsonKeys::Cost))
+        ) {
+          complete = false;
+        }
+      }
+    }
+  }
+
+  return complete ? AccountJsonStatus::Valid : AccountJsonStatus::Partial;
 }
 
 Account loadAccount(const std::string& jsonStr) {

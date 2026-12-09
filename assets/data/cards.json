@@ -1,0 +1,106 @@
+{
+    "monsters": {
+        "forest": [
+            {"value": 1, "name": "Forest Monster 1", "description": "Deals 1 damage", "sprite": {"sheet": "cards", "x": 1585, "y": 363, "w": 74, "h": 44}},
+            {"value": 2, "name": "Forest Monster 2", "description": "Deals 2 damage", "sprite": {"sheet": "cards", "x": 656, "y": 474, "w": 157, "h": 145}},
+            {"value": 3, "name": "Forest Monster 3", "description": "Deals 3 damage", "sprite": {"sheet": "cards", "x": 121, "y": 1365, "w": 115, "h": 84}},
+            {"value": 4, "name": "Forest Monster 4", "description": "Deals 4 damage", "sprite": {"sheet": "cards", "x": 192, "y": 863, "w": 177, "h": 149}},
+            {"value": 5, "name": "Forest Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 8, "y": 863, "w": 168, "h": 171}},
+            {"value": 6, "name": "Forest Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 778, "w": 91, "h": 128}},
+            {"value": 7, "name": "Forest Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 879, "y": 426, "w": 126, "h": 220}},
+            {"value": 8, "name": "Forest Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 8, "y": 8, "w": 210, "h": 223}},
+            {"value": 9, "name": "Forest Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 219, "y": 474, "w": 200, "h": 172}}
+        ],
+        "desert": [
+            {"value": 1, "name": "Desert Monster 1", "description": "Deals 1 damage", "sprite": {"sheet": "cards", "x": 1585, "y": 8, "w": 96, "h": 89}},
+            {"value": 2, "name": "Desert Monster 2", "description": "Deals 2 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 1091, "w": 107, "h": 105}},
+            {"value": 3, "name": "Desert Monster 3", "description": "Deals 3 damage", "sprite": {"sheet": "cards", "x": 179, "y": 1050, "w": 163, "h": 133}},
+            {"value": 4, "name": "Desert Monster 4", "description": "Deals 4 damage", "sprite": {"sheet": "cards", "x": 1044, "y": 1050, "w": 148, "h": 71}},
+            {"value": 5, "name": "Desert Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 1585, "y": 113, "w": 70, "h": 116}},
+            {"value": 6, "name": "Desert Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 754, "y": 863, "w": 197, "h": 108}},
+            {"value": 7, "name": "Desert Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 879, "y": 8, "w": 167, "h": 190}},
+            {"value": 8, "name": "Desert Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 8, "y": 1050, "w": 155, "h": 142}},
+            {"value": 9, "name": "Desert Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 8, "y": 474, "w": 195, "h": 178}}
+        ],
+        "cave": [
+            {"value": 1, "name": "Cave Monster 1", "description": "Deals 1 damage", "sprite": {"sheet": "cards", "x": 385, "y": 863, "w": 165, "h": 137}},
+            {"value": 2, "name": "Cave Monster 2", "description": "Deals 2 damage", "sprite": {"sheet": "cards", "x": 1208, "y": 1050, "w": 121, "h": 49}},
+            {"value": 3, "name": "Cave Monster 3", "description": "Deals 3 damage", "sprite": {"sheet": "cards", "x": 869, "y": 1050, "w": 159, "h": 100}},
+            {"value": 4, "name": "Cave Monster 4", "description": "Deals 4 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 1212, "w": 85, "h": 126}},
+            {"value": 5, "name": "Cave Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 433, "y": 1208, "w": 122, "h": 115}},
+            {"value": 6, "name": "Cave Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 298, "y": 1208, "w": 119, "h": 119}},
+            {"value": 7, "name": "Cave Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 1585, "y": 245, "w": 71, "h": 102}},
+            {"value": 8, "name": "Cave Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 523, "y": 1050, "w": 153, "h": 115}},
+            {"value": 9, "name": "Cave Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 8, "y": 668, "w": 183, "h": 179}}
+        ],
+        "enchanted_lands": [
+            {"value": 1, "name": "Enchanted Monster 1", "description": "Deals 1 damage", "sprite": {"sheet": "cards", "x": 571, "y": 1208, "w": 134, "h": 79}},
+            {"value": 2, "name": "Enchanted Monster 2", "description": "Deals 2 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 458, "w": 89, "h": 145}},
+            {"value": 3, "name": "Enchanted Monster 3", "description": "Deals 3 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 8, "w": 113, "h": 145}},
+            {"value": 4, "name": "Enchanted Monster 4", "description": "Deals 4 damage", "sprite": {"sheet": "cards", "x": 166, "y": 1208, "w": 116, "h": 129}},
+            {"value": 5, "name": "Enchanted Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 879, "y": 662, "w": 161, "h": 155}},
+            {"value": 6, "name": "Enchanted Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 1216, "y": 396, "w": 105, "h": 200}},
+            {"value": 7, "name": "Enchanted Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 207, "y": 668, "w": 182, "h": 179}},
+            {"value": 8, "name": "Enchanted Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 215, "y": 247, "w": 196, "h": 200}},
+            {"value": 9, "name": "Enchanted Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 427, "y": 247, "w": 191, "h": 197}}
+        ],
+        "abyss": [
+            {"value": 3, "name": "Abyss Monster 3", "description": "Deals 3 damage", "sprite": {"sheet": "cards", "x": 1062, "y": 706, "w": 109, "h": 164}},
+            {"value": 4, "name": "Abyss Monster 4", "description": "Deals 4 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 922, "w": 75, "h": 153}},
+            {"value": 5, "name": "Abyss Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 1062, "y": 552, "w": 132, "h": 138}},
+            {"value": 6, "name": "Abyss Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 8, "y": 1208, "w": 142, "h": 141}},
+            {"value": 7, "name": "Abyss Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 679, "y": 237, "w": 169, "h": 214}},
+            {"value": 8, "name": "Abyss Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 566, "y": 863, "w": 172, "h": 128}},
+            {"value": 9, "name": "Abyss Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 169, "w": 104, "h": 132}},
+            {"value": 10, "name": "Abyss Monster 10", "description": "Deals 10 damage", "sprite": {"sheet": "cards", "x": 679, "y": 8, "w": 184, "h": 213}},
+            {"value": 11, "name": "Abyss Monster 11", "description": "Deals 11 damage", "sprite": {"sheet": "cards", "x": 8, "y": 1365, "w": 97, "h": 106}},
+            {"value": 12, "name": "Abyss Monster 12", "description": "Deals 12 damage", "sprite": {"sheet": "cards", "x": 692, "y": 1050, "w": 161, "h": 108}},
+            {"value": 13, "name": "Abyss Monster 13", "description": "Deals 13 damage", "sprite": {"sheet": "cards", "x": 1216, "y": 8, "w": 143, "h": 174}}
+        ],
+        "underworld": [
+            {"value": 5, "name": "Underworld Monster 5", "description": "Deals 5 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 619, "w": 81, "h": 143}},
+            {"value": 6, "name": "Underworld Monster 6", "description": "Deals 6 damage", "sprite": {"sheet": "cards", "x": 1062, "y": 219, "w": 128, "h": 154}},
+            {"value": 7, "name": "Underworld Monster 7", "description": "Deals 7 damage", "sprite": {"sheet": "cards", "x": 1216, "y": 198, "w": 128, "h": 182}},
+            {"value": 8, "name": "Underworld Monster 8", "description": "Deals 8 damage", "sprite": {"sheet": "cards", "x": 609, "y": 668, "w": 181, "h": 157}},
+            {"value": 9, "name": "Underworld Monster 9", "description": "Deals 9 damage", "sprite": {"sheet": "cards", "x": 1216, "y": 612, "w": 105, "h": 200}},
+            {"value": 10, "name": "Underworld Monster 10", "description": "Deals 10 damage", "sprite": {"sheet": "cards", "x": 1375, "y": 317, "w": 107, "h": 125}},
+            {"value": 11, "name": "Underworld Monster 11", "description": "Deals 11 damage", "sprite": {"sheet": "cards", "x": 435, "y": 474, "w": 205, "h": 148}},
+            {"value": 12, "name": "Underworld Monster 12", "description": "Deals 12 damage", "sprite": {"sheet": "cards", "x": 879, "y": 214, "w": 161, "h": 196}},
+            {"value": 13, "name": "Underworld Monster 13", "description": "Deals 13 damage", "sprite": {"sheet": "cards", "x": 8, "y": 247, "w": 191, "h": 211}},
+            {"value": 14, "name": "Underworld Monster 14", "description": "Deals 14 damage", "sprite": {"sheet": "cards", "x": 460, "y": 8, "w": 203, "h": 222}}
+        ]
+    },
+    "shields": [
+        {"slug": "wooden-shield", "type": "shield", "value": 1, "name": "Wooden Shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
+        {"slug": "wooden-shield", "type": "shield", "value": 2, "name": "Wooden Shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
+        {"slug": "shield", "type": "shield", "value": 3, "name": "Shield", "description": "Standard protection", "sprite": {"sheet": "cards", "x": 1633, "y": 1335, "w": 32, "h": 32}},
+        {"slug": "shield", "type": "shield", "value": 4, "name": "Shield", "description": "Standard protection", "sprite": {"sheet": "cards", "x": 1633, "y": 1335, "w": 32, "h": 32}},
+        {"slug": "iron-shield", "type": "shield", "value": 5, "name": "Iron Shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
+        {"slug": "iron-shield", "type": "shield", "value": 6, "name": "Iron Shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
+        {"slug": "reinforced-shield", "type": "shield", "value": 7, "name": "Reinforced Shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
+        {"slug": "reinforced-shield", "type": "shield", "value": 8, "name": "Reinforced Shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
+        {"slug": "legendary-shield", "type": "shield", "value": 9, "name": "Legendary Shield", "description": "Best protection", "sprite": {"sheet": "cards", "x": 1633, "y": 759, "w": 32, "h": 32}}
+    ],
+    "heals": [
+        {"slug": "minor-healing-potion", "type": "heal", "value": 1, "name": "Minor Healing Potion", "description": "Restores 1 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "minor-healing-potion", "type": "heal", "value": 2, "name": "Minor Healing Potion", "description": "Restores 2 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "minor-healing-potion", "type": "heal", "value": 3, "name": "Minor Healing Potion", "description": "Restores 3 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 4, "name": "Healing Potion", "description": "Restores 4 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 5, "name": "Healing Potion", "description": "Restores 5 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 6, "name": "Healing Potion", "description": "Restores 6 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "major-healing-potion", "type": "heal", "value": 7, "name": "Major Healing Potion", "description": "Restores 7 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
+        {"slug": "major-healing-potion", "type": "heal", "value": 8, "name": "Major Healing Potion", "description": "Restores 8 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
+        {"slug": "holy-healing-potion", "type": "heal", "value": 9, "name": "Holy Healing Potion", "description": "Restores 9 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 663, "w": 32, "h": 32}}
+    ],
+    "golds": [
+        {"slug": "one-coin", "type": "gold", "value": 1, "name": "One Coin", "description": "+1 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1047, "w": 32, "h": 32}},
+        {"slug": "two-coins", "type": "gold", "value": 2, "name": "Two Coins", "description": "+2 Gold", "sprite": {"sheet": "cards", "x": 1585, "y": 1431, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 3, "name": "Three Coins", "description": "+3 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 4, "name": "Three Coins", "description": "+4 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 5, "name": "Three Coins", "description": "+5 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 6, "name": "Many Coins", "description": "+6 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 7, "name": "Many Coins", "description": "+7 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 8, "name": "Many Coins", "description": "+8 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "lot-of-coins", "type": "gold", "value": 9, "name": "Lot of Coins", "description": "+9 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 807, "w": 32, "h": 32}}
+    ]
+}

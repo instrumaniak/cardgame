@@ -11,8 +11,22 @@ This project recreates the original game jam version using Raylib & C++.
 ## Quick Start
 
 ```bash
-make run
+make run        # CMake build (via compatibility Makefile) + run
+make test       # unit tests (126 cases / 1,644 assertions)
 ```
+
+Requires CMake 3.25+ and Ninja. Dependencies (raylib 6.0, nlohmann/json
+3.11.3, doctest 2.4.8) are pinned by verified SHA256 in `CMakeLists.txt` and
+fetched automatically — no `vendor/` tree needed.
+
+### Android
+
+```bash
+./scripts/build-android-apk.sh            # arm64-v8a debug-signed APK
+./scripts/build-android-apk.sh armeabi-v7a
+```
+
+See `docs/android.md` for the pinned SDK/NDK/JDK toolchain and testing.
 
 ## Project Structure
 
@@ -21,9 +35,11 @@ cardgame-raylib/
 ├── specs/              # Game and implementation specs
 ├── assets/             # Game assets (images, audio, fonts, data)
 ├── src/                # C++ source code
-├── tests/              # Integration tests
-├── vendor/             # libraries (raylib)
-└── Makefile
+├── android/            # AndroidManifest.xml, NativeLoader.java, res/
+├── scripts/            # build-android-apk.sh
+├── docs/android.md     # Android build/test guide
+├── CMakeLists.txt      # desktop + Android build (pinned FetchContent)
+└── Makefile            # compatibility wrapper over CMake
 ```
 
 ## Specs
@@ -35,7 +51,9 @@ See `specs/README.md` for the spec-driven development workflow.
 
 ## Assets
 
-Currently not included.
+Shipped assets are tracked in `assets/` (required for clean checkouts and
+APK packaging). See `NOTICE` for provenance/licensing caveats before any
+redistribution.
 
 ```
 $ tree assets
@@ -85,33 +103,18 @@ assets
 
 ```
 
-## Vendor
+## Dependencies
 
-Not included. Download raylib and copy the required files.
-
-```
-$ tree vendor
-
-vendor
-└── raylib
-    ├── libraylib.a
-    ├── raylib.h
-    ├── raymath.h
-    ├── rcamera.h
-    ├── rgestures.h
-    └── rlgl.h
-
-1 directory, 6 files
-
-```
+Pinned via CMake FetchContent with verified `URL_HASH` values (raylib 6.0,
+nlohmann/json 3.11.3, doctest 2.4.8 for tests). No vendored libraries.
 
 ## Target Platforms
 
 | Platform | Build | Status |
 |----------|-------|--------|
 | Linux Desktop | `make run` | Primary |
-| Web (WASM) | ` ` | Supported |
-| Android | ` ` | Later |
+| Web (WASM) | ` ` | Legacy only (not part of the CMake build) |
+| Android (arm64-v8a, armeabi-v7a) | `./scripts/build-android-apk.sh <ABI>` | Debug-signed APK (T036) |
 
 ## Credits
 

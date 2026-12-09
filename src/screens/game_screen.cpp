@@ -3,6 +3,7 @@
 
 #include "anim/easing.h"
 #include "core/constants.h"
+#include "core/persistence.h"
 #include "core/sfx.h"
 #include "core/slugs.h"
 #include "input/input.h"
@@ -25,8 +26,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
-#include <sstream>
 
 namespace game {
 
@@ -47,14 +46,7 @@ void GameScreen::setSelectedHero(const Hero& hero) {
 }
 
 void GameScreen::onEnter() {
-  std::ifstream file("save.json");
-  if (file.is_open()) {
-    std::stringstream ss;
-    ss << file.rdbuf();
-    _account = logic::loadAccount(ss.str());
-  } else {
-    _account = logic::createDefaultAccount();
-  }
+  _account = loadOrCreateAccount();
 
   _regs = data::loadAllRegistries();
 
@@ -74,10 +66,13 @@ void GameScreen::initGameState() {
   _game = GameState{};
 
   // Comparison runs pin the RNG to a known value so captures are reproducible.
-  // Normal play keeps the default seed and is unaffected.
+  // Normal play keeps the default seed and is unaffected. Test hooks are
+  // desktop-only; they are never compiled into the Android library.
+#if defined(CARDGAME_TEST_HOOKS) && !defined(PLATFORM_ANDROID)
   if (const char* seed = std::getenv("GAME_TEST_SEED")) {
     _rng.seed(static_cast<std::mt19937::result_type>(std::strtoul(seed, nullptr, 10)));
   }
+#endif
 
   _game.player.heroSlug = _hero.slug;
   _game.player.health.max = logic::calcMaxHp(_game.player.inventory.items, _hero.lifeMax);
@@ -92,12 +87,14 @@ void GameScreen::initGameState() {
   }
 
   _game.currentLevel = 1;
+#if defined(CARDGAME_TEST_HOOKS) && !defined(PLATFORM_ANDROID)
   if (const char* level = std::getenv("GAME_TEST_LEVEL")) {
     long requested = std::strtol(level, nullptr, 10);
     if (requested >= 1) {
       _game.currentLevel = static_cast<int>(std::min(requested, static_cast<long>(MAX_LEVEL)));
     }
   }
+#endif
   _game.currentRow = 0;
   _game.currentCol = 1;
   _game.goldEarned = 0;
@@ -113,12 +110,14 @@ void GameScreen::initGameState() {
 
   // Comparison runs can jump to an end state without a full play-through.
   // Numeric fields stay at a neutral fixture so both builds can match.
+#if defined(CARDGAME_TEST_HOOKS) && !defined(PLATFORM_ANDROID)
   if (const char* status = std::getenv("GAME_TEST_STATUS")) {
     const std::string testStatus = status;
     if (testStatus == "win" || testStatus == "lose") {
       _game.status = testStatus == "win" ? GameStatus::Win : GameStatus::Lose;
     }
   }
+#endif
 }
 
 void GameScreen::generateBoard() {
@@ -411,12 +410,14 @@ void GameScreen::updateAttack(float dt) {
 }
 
 int GameScreen::calculateScore() const {
+#if defined(CARDGAME_TEST_HOOKS) && !defined(PLATFORM_ANDROID)
   if (const char* status = std::getenv("GAME_TEST_STATUS")) {
     const std::string testStatus = status;
     if (testStatus == "win" || testStatus == "lose") {
       return _game.goldEarned; // neutral test fixture
     }
   }
+#endif
   return _game.goldEarned + _game.currentLevel * 10;
 }
 

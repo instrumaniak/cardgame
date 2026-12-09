@@ -1,0 +1,8 @@
+[
+    {"slug": "forest", "name": "Forest", "level": 1, "color": "#2d5a27"},
+    {"slug": "cave", "name": "Cave", "level": 1, "color": "#4a4a4a"},
+    {"slug": "enchanted_lands", "name": "Enchanted Lands", "level": 1, "color": "#6b4e9e"},
+    {"slug": "desert", "name": "Desert", "level": 1, "color": "#c2b280"},
+    {"slug": "abyss", "name": "Abyss", "level": 2, "color": "#1a1a2e"},
+    {"slug": "underworld", "name": "Underworld", "level": 3, "color": "#8b0000"}
+]

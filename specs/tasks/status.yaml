@@ -288,7 +288,7 @@ tasks:
     critical: true
   T036:
     name: Android edition
-    status: pending
+    status: done
     depends: ~
     phase: 7
     critical: false

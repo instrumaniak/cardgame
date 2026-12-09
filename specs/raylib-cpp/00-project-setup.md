@@ -1,5 +1,10 @@
 # spec: raylib-project-setup
 
+> **Superseded in part by T036 (2026-12-09):** CMake + pinned FetchContent
+> replaces Makefile/vendor-raylib; see the Amendment at the end of this file,
+> `docs/android.md`, and `specs/tasks/T036-android-edition.md`. The body
+> below is retained as the pre-migration baseline.
+
 ## Goal
 Set up the raylib C++17 project structure, dependencies, assets, build configuration, and directory layout.
 
@@ -197,3 +202,16 @@ save.json
 - [ ] .gitignore covers all temporary and build artifacts
 - [ ] System packages installable via apt
 - [ ] raylib builds from vendor/ without errors
+
+## Amendment — T036 Android edition / CMake migration (2026-12-09)
+
+Superseded by T036 where contradictory: the build is now CMake (3.25+,
+FetchContent with verified SHA256 pins: raylib 6.0, nlohmann/json 3.11.3,
+doctest 2.4.8). There is no vendored raylib and no hand-written Makefile
+rules; `Makefile` is a thin compatibility wrapper delegating to CMake
+(`make`, `make test`, `make run`, `make debug`, `make clean`,
+`make format[-check]` preserved). Shipped `assets/` files are tracked in
+git; runtime `save.json` stays untracked (app-private on Android). An
+Android target (`libmain.so`, arm64-v8a + armeabi-v7a) is built by
+`scripts/build-android-apk.sh`. See `docs/android.md` and
+`specs/tasks/T036-android-edition.md`.
