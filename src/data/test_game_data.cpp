@@ -18,7 +18,7 @@ TEST_CASE("CardRegistry: loadFromJson and getCard shields") {
     Card c = reg.getCard(CardType::Shield, 1);
     CHECK(c.slug == "wooden-shield");
     CHECK(c.value == 1);
-    CHECK(c.name == "Wooden Shield");
+    CHECK(c.name == "Wooden shield");
     CHECK(c.spriteW == 32);
   }
 
@@ -32,7 +32,7 @@ TEST_CASE("CardRegistry: loadFromJson and getCard shields") {
     Card c = reg.getCard(CardType::Shield, 7);
     CHECK(c.slug == "reinforced-shield");
     CHECK(c.value == 7);
-    CHECK(c.name == "Reinforced Shield");
+    CHECK(c.name == "Reinforced shield");
   }
 
   SUBCASE("legendary-shield value 9") {
@@ -116,6 +116,7 @@ TEST_CASE("CardRegistry: getMonster") {
     CHECK(c.name == "Forest Monster 5");
     CHECK(c.spriteW == 168);
     CHECK(c.spriteH == 171);
+    CHECK(c.visualSlug == "forest-5");
   }
 
   SUBCASE("abyss monster value 10") {
@@ -139,6 +140,8 @@ TEST_CASE("CardRegistry: getMonster") {
     CHECK(c.description != "Deals 5 damage");
     CHECK(c.spriteW > 0);
     CHECK(c.spriteH > 0);
+    // Closest-art fallback keys the transform to the borrowed art (value 5).
+    CHECK(c.visualSlug == "underworld-5");
   }
 
   SUBCASE("hasMonster checks") {
@@ -186,6 +189,36 @@ TEST_CASE("enrichBoard: monsters get sprites from the active biome") {
   CHECK(board[0][1].card.name == "Abyss Monster 10");
 }
 
+TEST_CASE("enrichBoard: place/biome/end cards get their pinned 32x32 sprite rects (T041)") {
+  CardRegistry cards;
+  cards.loadFromJson(readFile("assets/data/cards.json"));
+  ItemRegistry items;
+  items.loadFromJson(readFile("assets/data/items.json"));
+
+  std::vector<std::vector<CardSlot>> board(1, std::vector<CardSlot>(3));
+  board[0][0] = CardSlot{
+    Card{std::string(Cards::Chest), CardType::Place, 0, "", "", 0, 0, 0, 0}, false, false, true
+  };
+  board[0][1] = CardSlot{
+    Card{std::string(Cards::Forest), CardType::Biome, 0, "", "", 0, 0, 0, 0}, false, false, true
+  };
+  board[0][2] = CardSlot{
+    Card{std::string(Cards::End), CardType::EndCard, 0, "", "", 0, 0, 0, 0}, false, false, true
+  };
+
+  enrichBoard(board, cards, items, std::string(Cards::Forest));
+
+  CHECK(board[0][0].card.spriteX == 1504);
+  CHECK(board[0][0].card.spriteY == 554);
+  CHECK(board[0][0].card.spriteW == 32);
+  CHECK(board[0][1].card.spriteX == 1585);
+  CHECK(board[0][1].card.spriteY == 519);
+  CHECK(board[0][1].card.visualSlug == "forest");
+  CHECK(board[0][2].card.spriteX == 1633);
+  CHECK(board[0][2].card.spriteY == 471);
+  CHECK(board[0][2].card.spriteW == 32);
+}
+
 TEST_CASE("enrichBoard: levels 4-6 monsters and boss get sprites from a fallback biome") {
   CardRegistry cards;
   cards.loadFromJson(readFile("assets/data/cards.json"));
@@ -195,7 +228,7 @@ TEST_CASE("enrichBoard: levels 4-6 monsters and boss get sprites from a fallback
   for (int level = 4; level <= 6; ++level) {
     std::mt19937 rng(42);
     LevelConfig config = logic::getLevelConfig(level);
-    logic::GeneratedBoard result = logic::generateBoard(config, level, {}, rng);
+    logic::GeneratedBoard result = logic::generateBoard(config, level, "", {}, false, rng);
     enrichBoard(result.slots, cards, items, result.biome);
 
     int monsterCount = 0;
@@ -296,6 +329,11 @@ TEST_CASE("HeroRegistry: loadFromJson") {
     CHECK(h.startingItems.size() == 2);
     CHECK(h.startingItems[0] == "map");
     CHECK(h.startingItems[1] == "apple");
+    // T041: full sprite rect retained for the web hero illustration.
+    CHECK(h.spriteX == 1216);
+    CHECK(h.spriteY == 828);
+    CHECK(h.spriteW == 111);
+    CHECK(h.spriteH == 180);
   }
 
   SUBCASE("warrior") {

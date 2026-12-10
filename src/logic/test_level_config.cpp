@@ -3,6 +3,8 @@
 #include "doctest/doctest.h"
 #include "logic/level_config.h"
 
+#include <algorithm>
+
 using namespace game;
 using namespace game::logic;
 
@@ -131,9 +133,10 @@ TEST_CASE("getChestConfig — golden chest") {
   CHECK(cfg.healRate == 15);
   CHECK(cfg.goldRate == 15);
   CHECK(cfg.monsterRate == 0);
-  CHECK(cfg.cardsPerRow[0] == 5);
-  CHECK(cfg.cardsPerRow[1] == 10);
-  CHECK(cfg.cardsPerRow[2] == 85);
+  // Web golden_chest data: 10/15/75 (T043 correction).
+  CHECK(cfg.cardsPerRow[0] == 10);
+  CHECK(cfg.cardsPerRow[1] == 15);
+  CHECK(cfg.cardsPerRow[2] == 75);
 }
 
 TEST_CASE("getChestConfig — level 5 wider rows") {
@@ -151,52 +154,76 @@ TEST_CASE("getChestConfig — level 5 wider rows") {
   }
 }
 
-TEST_CASE("getAvailableBiomes") {
-  SUBCASE("Level 1 — no visited") {
-    auto biomes = getAvailableBiomes(1, {});
-    CHECK(biomes.size() == 4);
-    CHECK(biomes[0] == Cards::Forest);
-    CHECK(biomes[1] == Cards::Cave);
-    CHECK(biomes[2] == Cards::EnchantedLands);
-    CHECK(biomes[3] == Cards::Desert);
+TEST_CASE("biomeGroup") {
+  SUBCASE("groups by data-file level") {
+    auto group1 = biomeGroup(1);
+    CHECK(group1.size() == 4);
+    CHECK(group1[0] == Cards::Forest);
+    CHECK(group1[1] == Cards::Cave);
+    CHECK(group1[2] == Cards::EnchantedLands);
+    CHECK(group1[3] == Cards::Desert);
+    auto group2 = biomeGroup(2);
+    CHECK(group2.size() == 1);
+    CHECK(group2[0] == Cards::Abyss);
+    auto group3 = biomeGroup(3);
+    CHECK(group3.size() == 1);
+    CHECK(group3[0] == Cards::Underworld);
+  }
+  SUBCASE("out-of-range group is empty") {
+    CHECK(biomeGroup(0).empty());
+    CHECK(biomeGroup(4).empty());
+  }
+}
+
+TEST_CASE("nextLevelBiomeChoices drains groups in order (T043)") {
+  std::mt19937 rng(42);
+  auto contains = [](const std::vector<std::string>& v, std::string_view slug) {
+    return std::find(v.begin(), v.end(), std::string(slug)) != v.end();
+  };
+
+  SUBCASE("nothing visited offers all group-1 biomes") {
+    auto choices = nextLevelBiomeChoices({}, rng);
+    CHECK(choices.size() == 4);
+    CHECK(contains(choices, Forest));
+    CHECK_FALSE(contains(choices, Abyss));
   }
 
-  SUBCASE("Level 1 — one visited") {
-    auto biomes = getAvailableBiomes(1, {std::string(Forest)});
-    CHECK(biomes.size() == 3);
+  SUBCASE("remaining group-1 biomes offered before group 2") {
+    auto choices = nextLevelBiomeChoices({std::string(Forest)}, rng);
+    CHECK(choices.size() == 3);
+    CHECK_FALSE(contains(choices, Forest));
+    CHECK_FALSE(contains(choices, Abyss));
   }
 
-  SUBCASE("Level 1 — all visited") {
-    auto biomes = getAvailableBiomes(
-      1, {std::string(Forest), std::string(Cave), std::string(EnchantedLands), std::string(Desert)}
-    );
-    CHECK(biomes.empty());
-  }
+  SUBCASE("group 1 drained offers abyss, then underworld, then nothing") {
+    std::vector<std::string> visited = {
+      std::string(Forest), std::string(Cave), std::string(EnchantedLands), std::string(Desert)
+    };
+    auto choices = nextLevelBiomeChoices(visited, rng);
+    CHECK(choices.size() == 1);
+    CHECK(choices[0] == Cards::Abyss);
 
-  SUBCASE("Level 2 — no visited") {
-    auto biomes = getAvailableBiomes(2, {});
-    CHECK(biomes.size() == 1);
-    CHECK(biomes[0] == Cards::Abyss);
-  }
+    visited.push_back(std::string(Abyss));
+    choices = nextLevelBiomeChoices(visited, rng);
+    CHECK(choices.size() == 1);
+    CHECK(choices[0] == Cards::Underworld);
 
-  SUBCASE("Level 2 — all visited") {
-    auto biomes = getAvailableBiomes(2, {std::string(Abyss)});
-    CHECK(biomes.empty());
+    visited.push_back(std::string(Underworld));
+    CHECK(nextLevelBiomeChoices(visited, rng).empty());
   }
+}
 
-  SUBCASE("Level 3 — no visited") {
-    auto biomes = getAvailableBiomes(3, {});
-    CHECK(biomes.size() == 1);
-    CHECK(biomes[0] == Cards::Underworld);
-  }
+TEST_CASE("ensureInitialBiome samples a group-1 biome once (T043)") {
+  std::mt19937 rng(42);
+  GameState state{};
+  state.inChest = false;
+  std::string picked = ensureInitialBiome(state, rng);
+  CHECK_FALSE(picked.empty());
+  CHECK(state.currentBiome == picked);
+  CHECK(state.visitedBiomes.size() == 1);
+  CHECK(state.visitedBiomes[0] == picked);
 
-  SUBCASE("Level 3 — all visited") {
-    auto biomes = getAvailableBiomes(3, {std::string(Underworld)});
-    CHECK(biomes.empty());
-  }
-
-  SUBCASE("Out-of-range level returns empty") {
-    auto biomes = getAvailableBiomes(4, {});
-    CHECK(biomes.empty());
-  }
+  // Second call is a no-op (already set).
+  CHECK(ensureInitialBiome(state, rng) == picked);
+  CHECK(state.visitedBiomes.size() == 1);
 }

@@ -15,6 +15,7 @@ enum class TextStyle {
   Heading,   // Zepto 24px — subtitles, section headers
   Body,      // Zepto 16px — default text
   CardStat,  // PearSoda 32px — card values, hero stats
+  CardName,  // PearSoda 20px — board card names (T041, web .card .name)
   Label,     // Zepto 12px — small UI text
 };
 

@@ -83,10 +83,51 @@ CardEffect playCard(
   // Handle special card types that end the turn immediately
   switch (card.cardType) {
   case CardType::Biome:
+    if (gameState.inChest) {
+      // Chest exit (T043, web leave_place): restore the main board saved
+      // on entry and advance one row via nextTurn (death check included).
+      // Without a snapshot (scenario-imported chest states), fall back to
+      // regenerating the main board at the current level.
+      if (
+        gameState.hasSavedBoard && !gameState.savedBoard.empty() &&
+        gameState.savedRow + 1 < static_cast<int>(gameState.savedBoard.size())
+      ) {
+        gameState.board = gameState.savedBoard;
+        gameState.currentRow = gameState.savedRow;
+        gameState.currentCol = gameState.savedCol;
+        gameState.savedBoard.clear();
+        gameState.hasSavedBoard = false;
+        gameState.inChest = false;
+        gameState.chestType = "";
+        nextTurn(gameState);
+      } else {
+        gameState.savedBoard.clear();
+        gameState.hasSavedBoard = false;
+        gameState.inChest = false;
+        gameState.chestType = "";
+        gameState.status = GameStatus::NotReady;
+      }
+      return effect;
+    }
+    // Main-board biome card (web next_level): record the visit, adopt the
+    // chosen biome, apply level-transition item bonuses, advance level.
+    // The caller regenerates the board on NotReady.
+    gameState.visitedBiomes.push_back(card.slug);
+    gameState.currentBiome = card.slug;
+    applyAppleEffect(player.health, player.inventory.items);
+    applyRingOfProtection(player.shield, player.inventory.items);
     gameState.currentLevel++;
     gameState.status = GameStatus::NotReady;
     return effect;
   case CardType::Place:
+    // Snapshot the main board before the caller replaces it with the
+    // chest board (T043). The played slot is already marked consumed.
+    if (!gameState.inChest) {
+      gameState.savedBoard = board;
+      gameState.savedRow = gameState.currentRow;
+      gameState.savedCol = gameState.currentCol;
+      gameState.hasSavedBoard = true;
+    }
     gameState.inChest = true;
     gameState.chestType = card.slug;
     gameState.status = GameStatus::NotReady;

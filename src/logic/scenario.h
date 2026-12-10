@@ -33,7 +33,7 @@ struct ScenarioOp {
   std::string op; // set | clear | consume | replace | addItem | removeItem
   int row = -1;
   int col = -1;
-  Card card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+  Card card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0, ""};
   std::string itemSlug;
 };
 

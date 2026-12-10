@@ -49,7 +49,9 @@
         "type": "object",
         "required": [
           "x",
-          "y"
+          "y",
+          "w",
+          "h"
         ],
         "additionalProperties": true,
         "properties": {

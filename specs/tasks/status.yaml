@@ -322,6 +322,33 @@ tasks:
       - T036
     phase: 7
     critical: false
+  T041:
+    name: Web card visual parity (hero + board cards)
+    status: done
+    depends:
+      - T038
+      - T040
+    phase: 6
+    critical: false
+  T042:
+    name: Web map rail parity
+    status: done
+    depends:
+      - T038
+      - T040
+      - T041
+    phase: 6
+    critical: false
+  T043:
+    name: Playable to the end (no softlocks, reachable End card)
+    status: done
+    depends:
+      - T038
+      - T039
+      - T041
+      - T042
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

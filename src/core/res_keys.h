@@ -14,6 +14,10 @@ inline constexpr std::string_view HeroFrame = "hero-frame";
 inline constexpr std::string_view ChestFrame = "chest-frame";
 inline constexpr std::string_view LightFrame = "light-frame";
 inline constexpr std::string_view CardBgDecoDark = "card-bg-deco-no-value-dark";
+inline constexpr std::string_view CardBgDeco = "card-bg-deco";
+inline constexpr std::string_view CardBgDecoNoValue = "card-bg-deco-no-value";
+inline constexpr std::string_view BiomeFrame = "biome-frame";
+inline constexpr std::string_view ShieldStat = "shield-stat";
 inline constexpr std::string_view Icons = "icons";
 } // namespace game::TexKeys
 

@@ -229,8 +229,16 @@ void GameScreen::generateBoardWithConfig(const LevelConfig& config) {
   _activeConfig = config;
   _hasActiveConfig = true;
 
-  auto biomes = logic::getAvailableBiomes(_game.currentLevel, _game.visitedBiomes);
-  auto result = logic::generateBoard(config, _game.currentLevel, biomes, _rng);
+  // T043: run-start biome is sampled + recorded once (web init_game);
+  // the main board's exit choices come from the not-done biome groups.
+  logic::ensureInitialBiome(_game, _rng);
+  std::vector<std::string> exitChoices;
+  if (!_game.inChest && _game.currentLevel < MAX_LEVEL) {
+    exitChoices = logic::nextLevelBiomeChoices(_game.visitedBiomes, _rng);
+  }
+  auto result = logic::generateBoard(
+    config, _game.currentLevel, _game.currentBiome, exitChoices, _game.inChest, _rng
+  );
 
   _game.board = std::move(result.slots);
   _game.currentBiome = result.biome;
@@ -476,8 +484,16 @@ void GameScreen::handleDragEnd(Vector2 /*mousePos*/) {
 #ifdef CARDGAME_DEBUG_TOOLS
     logic::PlayerSummary beforeSummary = logic::summarizePlayer(_game);
 #endif
+    bool wasInChest = _game.inChest;
     CardEffect effect = _hasActiveConfig ? logic::playCard(_game, row, col, _rng, _activeConfig)
                                          : logic::playCard(_game, row, col, _rng);
+    // Chest exit restores the main board without regenerating it (T043):
+    // refresh the active loot config back to the main level config.
+    if (wasInChest && !_game.inChest) {
+      _activeConfig = _regs.levels.size() > 0 ? _regs.levels.toLevelConfig(_game.currentLevel)
+                                              : logic::getLevelConfig(_game.currentLevel);
+      _hasActiveConfig = true;
+    }
     // A slain monster is replaced by loot, which may itself be a monster with
     // no sprite data. Re-enrich so every visible card has art.
     data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
@@ -646,6 +662,7 @@ void GameScreen::draw() {
       static_cast<float>(BOARD_CARD_WIDTH),
       static_cast<float>(BOARD_CARD_HEIGHT),
       true,
+      _game.player.inventory.items,
       1.0f - deathT
     );
   }
@@ -675,15 +692,21 @@ void GameScreen::draw() {
       float drawX = monsterX - (drawW - slotW) / 2.0f;
       float drawY = monsterY + translateY - (drawH - slotH) / 2.0f;
 
-      render::drawCard(*_res, _attackingCard, drawX, drawY, drawW, drawH, true, alpha);
+      render::drawCard(
+        *_res, _attackingCard, drawX, drawY, drawW, drawH, true, _game.player.inventory.items, alpha
+      );
     }
   }
 
-  // Map before hero: a dragged hero (1.25x) paints over the rail instead of
-  // under it; residual overlap at the last column is accepted cosmetic.
-  render::drawMap(
-    *_res, _game.board, _game.currentRow, MAP_X, MENU_BAR_H, MAP_WIDTH, DESIGN_HEIGHT - MENU_BAR_H
-  );
+  // Map rail (T042): web shows it only with the map item in the main
+  // location. Drawn before the hero: a dragged hero (1.25x) paints over
+  // the rail instead of under it; residual overlap at the last column is
+  // accepted cosmetic.
+  if (!_game.inChest && logic::hasItem(_game.player.inventory.items, Cards::Map)) {
+    render::drawMap(
+      *_res, _game.board, _game.currentRow, MAP_X, MENU_BAR_H, MAP_WIDTH, DESIGN_HEIGHT - MENU_BAR_H
+    );
+  }
 
   render::drawHeroOnBoard(
     *_res,
@@ -816,7 +839,7 @@ bool GameScreen::debugClearCard(int row, int col) {
     return false;
   }
   CardSlot& slot = _game.board[static_cast<size_t>(row)][static_cast<size_t>(col)];
-  slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+  slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0, ""};
   slot.placed = false;
   slot.consumed = false;
   slot.revealed = false;
@@ -914,7 +937,7 @@ bool GameScreen::debugApplyScenario(
     // Scripted boards start empty: operations define every placed slot.
     for (auto& rowSlots : _game.board) {
       for (auto& slot : rowSlots) {
-        slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+        slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0, ""};
         slot.placed = false;
         slot.consumed = false;
         slot.revealed = false;

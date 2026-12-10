@@ -40,6 +40,7 @@ All text rendering goes through a centralized typography system. No raw `DrawTex
 | `Heading` | Zepto | 24px | Subtitles, section headers, unlock button text |
 | `Body` | Zepto | 16px | Default text, descriptions, hero name, tooltips |
 | `CardStat` | PearSoda | 32px | Card values (HP, shield, damage), hero stats |
+| `CardName` | PearSoda | 20px | Board card names (T041) |
 | `Label` | Zepto | 12px | Small UI text, inventory labels, effect text |
 
 ### API
@@ -102,13 +103,24 @@ void drawCardBack(const ResourceManager& res, float x, float y, float w, float h
 } // namespace game::render
 ```
 
-### Card Layout (per slot, ~80x112 virtual pixels)
+### Card Layout (per slot, T041 web-parity layer stack)
 
-1. Background fill (Color based on cardType)
-2. Card frame PNG on top (card-frame-*.png or hero-frame/chest-frame/light-frame)
-3. Card sprite region from cards.png clipped inside frame
-4. If revealed: card name text at top, value text at bottom
-5. If face-down: card-back.png overlay
+Mirrors the web `.card-front` DOM order at a 128x168 base, scaled by
+card width (board cards 148x194): cream bg inset 2px (dark for
+item/drop, #f3d19f for place) with a 5%-opacity right-half type tint for
+valued types; parchment deco (`card-bg-deco` valued,
+`card-bg-deco-no-value` item/drop/biome/end, `...-dark` place); type
+frame PNG; illustration from cards.png clipped to the inset-3px box
+using the web CSS transform for that card (icons scale 2 centred,
+monsters scale 1 with per-monster overrides in
+`core/sprite_transforms.h`, biome/end get the inner biome-frame);
+PearSoda name centred below the icon (none for monster/end); and the
+top-left value badge (34x32) showing the modifier-adjusted value
+(`logic::getCardDisplayValue`) with a cream-backed up/down arrow when
+an item modifies it. Face-down: dark rounded card with the centred
+card-back motif. Hero cards (home grid/drop/drag/on-board) share one
+`drawHeroCardFront`: bg, per-hero transformed illustration, hero frame,
+heart + red current / grey max HP and shield readout.
 
 ### Frame Colors
 
@@ -177,7 +189,11 @@ void drawInventoryIcons(const ResourceManager& res,
   and `Shield: N` text on the card; no hero name / gold readout in-game
 - Inventory: icon-only strip (34px boxes, first 4 + `+N` badge) in the
   reserved strip below the hero
-- Map rail: slim right-edge rail (line + type icon + row number below icon)
+- Map rail (T042): slim right-edge rail with one equal segment per board
+  row (row 0 at the bottom); gold for active + next two rows, past rows
+  at 25% opacity, per-row type icons under the web rules, player
+  triangle on the active segment; visible only with the map item in the
+  main location. No row numbers.
 - HUD: single top line — Level left, biome centered, gold right
 
 ## HUD Drawing

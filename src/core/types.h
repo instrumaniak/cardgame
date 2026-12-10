@@ -23,6 +23,10 @@ struct Card {
   std::string name;
   std::string description;
   int spriteX, spriteY, spriteW, spriteH;
+  // Presentation key resolved at enrichment time (T041): monsters carry
+  // "<biome>-<sourceValue>" so the render layer can apply the web CSS
+  // illustration transform for the art actually borrowed; empty = default.
+  std::string visualSlug;
 };
 
 struct Hero {
@@ -33,7 +37,7 @@ struct Hero {
   int shield;
   int cost;
   std::vector<std::string> startingItems;
-  int spriteX, spriteY;
+  int spriteX, spriteY, spriteW, spriteH;
   bool locked;
 };
 

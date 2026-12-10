@@ -235,7 +235,7 @@ TEST_CASE("board generation tolerates degenerate rows without UB") {
     LevelConfig cfg = getLevelConfig(1);
     cfg.rows = rows;
     std::mt19937 rng(42);
-    auto board = logic::generateBoard(cfg, 1, {std::string(Cards::Forest)}, rng);
+    auto board = logic::generateBoard(cfg, 1, std::string(Cards::Forest), {}, false, rng);
     CHECK(static_cast<int>(board.slots.size()) == rows);
     if (rows >= 3) {
       CHECK(board.slots[static_cast<size_t>(rows - 2)][1].card.cardType == CardType::Monster);
@@ -244,7 +244,7 @@ TEST_CASE("board generation tolerates degenerate rows without UB") {
   LevelConfig emptyCfg{};
   emptyCfg.rows = 0;
   std::mt19937 rng(42);
-  auto empty = logic::generateBoard(emptyCfg, 1, {}, rng);
+  auto empty = logic::generateBoard(emptyCfg, 1, "", {}, false, rng);
   CHECK(empty.slots.empty());
 }
 
@@ -419,8 +419,8 @@ TEST_CASE("board generation is seed-reproducible with portable RNG") {
   LevelConfig cfg = getLevelConfig(1);
   std::mt19937 rngA(42);
   std::mt19937 rngB(42);
-  auto a = generateBoard(cfg, 1, {std::string(Cards::Forest)}, rngA);
-  auto b = generateBoard(cfg, 1, {std::string(Cards::Forest)}, rngB);
+  auto a = generateBoard(cfg, 1, std::string(Cards::Forest), {}, false, rngA);
+  auto b = generateBoard(cfg, 1, std::string(Cards::Forest), {}, false, rngB);
   GameState stateA = makeTwoRowState();
   GameState stateB = makeTwoRowState();
   stateA.board = a.slots;

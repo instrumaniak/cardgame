@@ -52,7 +52,7 @@ void drawBoard(
       if (slot.consumed) {
         DrawRectangleRec({cardX, rowY, slotW, slotH}, Fade(Colors::DarkBg, 0.5f));
       } else {
-        drawCard(res, slot.card, cardX, rowY, slotW, slotH, !fogged);
+        drawCard(res, slot.card, cardX, rowY, slotW, slotH, !fogged, items);
       }
 
       // Orange drop highlight on hovered slot

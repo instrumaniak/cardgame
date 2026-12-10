@@ -53,6 +53,13 @@ struct GameState {
   bool inChest;
   int chestRowsRemaining;
   std::string chestType;
+  // Main-board snapshot taken when entering a chest (T043, web per-location
+  // board state): restored (and advanced one row) when the chest's exit
+  // biome card is played. Empty outside chests / scenario-imported states.
+  std::vector<std::vector<CardSlot>> savedBoard;
+  int savedRow = 0;
+  int savedCol = 1;
+  bool hasSavedBoard = false;
   std::vector<VisualEffect> effects;
 };
 

@@ -98,6 +98,61 @@ TEST_CASE("getShieldCardModifier") {
   }
 }
 
+TEST_CASE("getCardDisplayValue") {
+  auto makeCard = [](CardType type, int value) {
+    Card card;
+    card.cardType = type;
+    card.value = value;
+    return card;
+  };
+
+  int modifier = 99;
+
+  SUBCASE("monster gains skull modifier") {
+    std::vector<Card> items = {makeItem(Cards::MonsterSkull)};
+    CHECK(getCardDisplayValue(makeCard(CardType::Monster, 4), items, modifier) == 5);
+    CHECK(modifier == 1);
+  }
+
+  SUBCASE("heal modifier applies and clamps at zero") {
+    std::vector<Card> items = {makeItem(Cards::RottenMeat), makeItem(Cards::RottenMeat)};
+    CHECK(getCardDisplayValue(makeCard(CardType::Heal, 1), items, modifier) == 0);
+    CHECK(modifier == -2);
+    items = {makeItem(Cards::RawMeat)};
+    CHECK(getCardDisplayValue(makeCard(CardType::Heal, 3), items, modifier) == 4);
+    CHECK(modifier == 1);
+  }
+
+  SUBCASE("shield modifier applies") {
+    std::vector<Card> items = {makeItem(Cards::ShinyShield)};
+    CHECK(getCardDisplayValue(makeCard(CardType::Shield, 2), items, modifier) == 3);
+    CHECK(modifier == 1);
+  }
+
+  SUBCASE("gold doubles with amethyst, mirroring resolveGold") {
+    std::vector<Card> items;
+    CHECK(getCardDisplayValue(makeCard(CardType::Gold, 6), items, modifier) == 6);
+    CHECK(modifier == 0);
+    items = {makeItem(Cards::Amethyst)};
+    CHECK(getCardDisplayValue(makeCard(CardType::Gold, 6), items, modifier) == 12);
+    CHECK(modifier == 6);
+    // Two amethysts still display single doubling (resolve consumes one).
+    items.push_back(makeItem(Cards::Amethyst));
+    CHECK(getCardDisplayValue(makeCard(CardType::Gold, 6), items, modifier) == 12);
+    CHECK(modifier == 6);
+  }
+
+  SUBCASE("badgeless types ignore modifiers") {
+    std::vector<Card> items = {makeItem(Cards::MonsterSkull), makeItem(Cards::RawMeat)};
+    for (CardType type :
+         {CardType::Item, CardType::Drop, CardType::Place, CardType::Biome, CardType::EndCard}) {
+      modifier = 99;
+      CHECK(getCardDisplayValue(makeCard(type, 0), items, modifier) == 0);
+      CHECK(modifier == 0);
+    }
+  }
+}
+
 TEST_CASE("getHeroLifeMaxModifier") {
   SUBCASE("No items returns 0") {
     std::vector<Card> items;

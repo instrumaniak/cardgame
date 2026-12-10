@@ -59,7 +59,7 @@ void recordMissingLookup(std::vector<std::string>& lookups, const std::string& k
 // Checked-in explicit manifest (option 1 in T036). The packaging script
 // verifies every entry exists in the APK, probes for unlisted assets, and
 // rejects duplicate basenames. Paths use the identity APK mapping.
-constexpr std::array<const char*, 20> kAndroidTextures = {
+constexpr std::array<const char*, 21> kAndroidTextures = {
   "assets/img/biome-frame.png",
   "assets/img/card-back.png",
   "assets/img/card-bg-deco-no-value-dark.png",
@@ -80,6 +80,7 @@ constexpr std::array<const char*, 20> kAndroidTextures = {
   "assets/img/light-frame.png",
   "assets/img/pointer.png",
   "assets/img/shards.png",
+  "assets/img/shield-stat.png",
 };
 
 constexpr std::array<const char*, 8> kAndroidSounds = {

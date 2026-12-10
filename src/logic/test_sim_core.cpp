@@ -79,8 +79,14 @@ TEST_CASE("sim: recorded choices replay to the same final state (parity)") {
   auto generateNext = [&]() {
     LevelConfig cfg = state.inChest ? logic::getChestConfig(state.chestType, state.currentLevel)
                                     : regs.levels.toLevelConfig(state.currentLevel);
-    auto biomes = logic::getAvailableBiomes(state.currentLevel, state.visitedBiomes);
-    auto generated = logic::generateBoard(cfg, state.currentLevel, biomes, boardRng);
+    logic::ensureInitialBiome(state, boardRng);
+    std::vector<std::string> exitChoices;
+    if (!state.inChest && state.currentLevel < 6) {
+      exitChoices = logic::nextLevelBiomeChoices(state.visitedBiomes, boardRng);
+    }
+    auto generated = logic::generateBoard(
+      cfg, state.currentLevel, state.currentBiome, exitChoices, state.inChest, boardRng
+    );
     state.board = std::move(generated.slots);
     state.currentBiome = generated.biome;
     state.currentRow = 0;
@@ -110,7 +116,12 @@ TEST_CASE("sim: recorded choices replay to the same final state (parity)") {
     int col = sim.choices[choiceIndex++];
     auto legalNow = logic::legalColumns(state);
     CHECK(std::find(legalNow.begin(), legalNow.end(), col) != legalNow.end());
+    bool wasInChest = state.inChest;
     (void)logic::playCard(state, state.currentRow, col, effectsRng, active);
+    if (wasInChest && !state.inChest) {
+      active = regs.levels.size() > 0 ? regs.levels.toLevelConfig(state.currentLevel)
+                                      : logic::getLevelConfig(state.currentLevel);
+    }
     data::enrichBoard(state.board, regs.cards, regs.items, state.currentBiome);
   }
 
@@ -160,8 +171,14 @@ TEST_CASE("sim: legacy single-stream choices replay to the same final state") {
   auto generateNext = [&]() {
     LevelConfig cfg = state.inChest ? logic::getChestConfig(state.chestType, state.currentLevel)
                                     : regs.levels.toLevelConfig(state.currentLevel);
-    auto biomes = logic::getAvailableBiomes(state.currentLevel, state.visitedBiomes);
-    auto generated = logic::generateBoard(cfg, state.currentLevel, biomes, single);
+    logic::ensureInitialBiome(state, single);
+    std::vector<std::string> exitChoices;
+    if (!state.inChest && state.currentLevel < 6) {
+      exitChoices = logic::nextLevelBiomeChoices(state.visitedBiomes, single);
+    }
+    auto generated = logic::generateBoard(
+      cfg, state.currentLevel, state.currentBiome, exitChoices, state.inChest, single
+    );
     state.board = std::move(generated.slots);
     state.currentBiome = generated.biome;
     state.currentRow = 0;
@@ -188,7 +205,12 @@ TEST_CASE("sim: legacy single-stream choices replay to the same final state") {
     int col = sim.choices[choiceIndex++];
     auto legalNow = logic::legalColumns(state);
     CHECK(std::find(legalNow.begin(), legalNow.end(), col) != legalNow.end());
+    bool wasInChest = state.inChest;
     (void)logic::playCard(state, state.currentRow, col, single, active);
+    if (wasInChest && !state.inChest) {
+      active = regs.levels.size() > 0 ? regs.levels.toLevelConfig(state.currentLevel)
+                                      : logic::getLevelConfig(state.currentLevel);
+    }
     data::enrichBoard(state.board, regs.cards, regs.items, state.currentBiome);
   }
   CHECK(choiceIndex == sim.choices.size());
@@ -235,4 +257,34 @@ TEST_CASE("sim: unknown hero falls back to lookup defaults without crashing") {
   config.maxSteps = 100;
   SimResult r = runSim(regs, 1, config);
   CHECK(r.steps <= 100);
+}
+
+TEST_CASE("sim: no stalls and level 6 reachable (T043 completability)") {
+  data::AllRegistries regs = data::loadAllRegistries();
+
+  // Greedy headless-knight seeds 0..99: never stall (empty legal-move set
+  // or non-terminal status) — the pre-T043 sparse-row softlock is gone.
+  SimConfig config;
+  for (uint32_t seed = 0; seed < 100; ++seed) {
+    SimResult r = runSim(regs, seed, config);
+    CHECK_FALSE(r.stalled);
+    CHECK_FALSE(r.choices.empty());
+  }
+
+  // Thief greedy runs eventually reach level 6 (End card board) and some
+  // runs win outright; either proves the full progression is playable.
+  SimConfig thief;
+  thief.heroSlug = "thief";
+  bool reachedFinal = false;
+  bool wonAny = false;
+  for (uint32_t seed = 0; seed < 2000 && !reachedFinal; ++seed) {
+    SimResult r = runSim(regs, seed, thief);
+    CHECK_FALSE(r.stalled);
+    if (r.reachedLevel[5]) {
+      reachedFinal = true;
+      wonAny = r.won;
+    }
+  }
+  CHECK(reachedFinal);
+  (void)wonAny;
 }

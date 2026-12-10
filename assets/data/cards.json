@@ -71,36 +71,36 @@
         ]
     },
     "shields": [
-        {"slug": "wooden-shield", "type": "shield", "value": 1, "name": "Wooden Shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
-        {"slug": "wooden-shield", "type": "shield", "value": 2, "name": "Wooden Shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
+        {"slug": "wooden-shield", "type": "shield", "value": 1, "name": "Wooden shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
+        {"slug": "wooden-shield", "type": "shield", "value": 2, "name": "Wooden shield", "description": "Basic protection", "sprite": {"sheet": "cards", "x": 1504, "y": 170, "w": 32, "h": 32}},
         {"slug": "shield", "type": "shield", "value": 3, "name": "Shield", "description": "Standard protection", "sprite": {"sheet": "cards", "x": 1633, "y": 1335, "w": 32, "h": 32}},
         {"slug": "shield", "type": "shield", "value": 4, "name": "Shield", "description": "Standard protection", "sprite": {"sheet": "cards", "x": 1633, "y": 1335, "w": 32, "h": 32}},
-        {"slug": "iron-shield", "type": "shield", "value": 5, "name": "Iron Shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
-        {"slug": "iron-shield", "type": "shield", "value": 6, "name": "Iron Shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
-        {"slug": "reinforced-shield", "type": "shield", "value": 7, "name": "Reinforced Shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
-        {"slug": "reinforced-shield", "type": "shield", "value": 8, "name": "Reinforced Shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
-        {"slug": "legendary-shield", "type": "shield", "value": 9, "name": "Legendary Shield", "description": "Best protection", "sprite": {"sheet": "cards", "x": 1633, "y": 759, "w": 32, "h": 32}}
+        {"slug": "iron-shield", "type": "shield", "value": 5, "name": "Iron shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
+        {"slug": "iron-shield", "type": "shield", "value": 6, "name": "Iron shield", "description": "Good protection", "sprite": {"sheet": "cards", "x": 1585, "y": 759, "w": 32, "h": 32}},
+        {"slug": "reinforced-shield", "type": "shield", "value": 7, "name": "Reinforced shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
+        {"slug": "reinforced-shield", "type": "shield", "value": 8, "name": "Reinforced shield", "description": "Better protection", "sprite": {"sheet": "cards", "x": 1585, "y": 1143, "w": 32, "h": 32}},
+        {"slug": "legendary-shield", "type": "shield", "value": 9, "name": "Legendary shield", "description": "Best protection", "sprite": {"sheet": "cards", "x": 1633, "y": 759, "w": 32, "h": 32}}
     ],
     "heals": [
-        {"slug": "minor-healing-potion", "type": "heal", "value": 1, "name": "Minor Healing Potion", "description": "Restores 1 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
-        {"slug": "minor-healing-potion", "type": "heal", "value": 2, "name": "Minor Healing Potion", "description": "Restores 2 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
-        {"slug": "minor-healing-potion", "type": "heal", "value": 3, "name": "Minor Healing Potion", "description": "Restores 3 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
-        {"slug": "healing-potion", "type": "heal", "value": 4, "name": "Healing Potion", "description": "Restores 4 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
-        {"slug": "healing-potion", "type": "heal", "value": 5, "name": "Healing Potion", "description": "Restores 5 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
-        {"slug": "healing-potion", "type": "heal", "value": 6, "name": "Healing Potion", "description": "Restores 6 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
-        {"slug": "major-healing-potion", "type": "heal", "value": 7, "name": "Major Healing Potion", "description": "Restores 7 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
-        {"slug": "major-healing-potion", "type": "heal", "value": 8, "name": "Major Healing Potion", "description": "Restores 8 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
-        {"slug": "holy-healing-potion", "type": "heal", "value": 9, "name": "Holy Healing Potion", "description": "Restores 9 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 663, "w": 32, "h": 32}}
+        {"slug": "minor-healing-potion", "type": "heal", "value": 1, "name": "Minor healing potion", "description": "Restores 1 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "minor-healing-potion", "type": "heal", "value": 2, "name": "Minor healing potion", "description": "Restores 2 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "minor-healing-potion", "type": "heal", "value": 3, "name": "Minor healing potion", "description": "Restores 3 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 903, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 4, "name": "Healing potion", "description": "Restores 4 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 5, "name": "Healing potion", "description": "Restores 5 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "healing-potion", "type": "heal", "value": 6, "name": "Healing potion", "description": "Restores 6 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 663, "w": 32, "h": 32}},
+        {"slug": "major-healing-potion", "type": "heal", "value": 7, "name": "Major healing potion", "description": "Restores 7 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
+        {"slug": "major-healing-potion", "type": "heal", "value": 8, "name": "Major healing potion", "description": "Restores 8 HP", "sprite": {"sheet": "cards", "x": 1585, "y": 855, "w": 32, "h": 32}},
+        {"slug": "holy-healing-potion", "type": "heal", "value": 9, "name": "Holy healing potion", "description": "Restores 9 HP", "sprite": {"sheet": "cards", "x": 1633, "y": 663, "w": 32, "h": 32}}
     ],
     "golds": [
-        {"slug": "one-coin", "type": "gold", "value": 1, "name": "One Coin", "description": "+1 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1047, "w": 32, "h": 32}},
-        {"slug": "two-coins", "type": "gold", "value": 2, "name": "Two Coins", "description": "+2 Gold", "sprite": {"sheet": "cards", "x": 1585, "y": 1431, "w": 32, "h": 32}},
-        {"slug": "three-coins", "type": "gold", "value": 3, "name": "Three Coins", "description": "+3 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
-        {"slug": "three-coins", "type": "gold", "value": 4, "name": "Three Coins", "description": "+4 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
-        {"slug": "three-coins", "type": "gold", "value": 5, "name": "Three Coins", "description": "+5 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
-        {"slug": "many-coins", "type": "gold", "value": 6, "name": "Many Coins", "description": "+6 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
-        {"slug": "many-coins", "type": "gold", "value": 7, "name": "Many Coins", "description": "+7 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
-        {"slug": "many-coins", "type": "gold", "value": 8, "name": "Many Coins", "description": "+8 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
-        {"slug": "lot-of-coins", "type": "gold", "value": 9, "name": "Lot of Coins", "description": "+9 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 807, "w": 32, "h": 32}}
+        {"slug": "one-coin", "type": "gold", "value": 1, "name": "Coin", "description": "+1 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1047, "w": 32, "h": 32}},
+        {"slug": "two-coins", "type": "gold", "value": 2, "name": "Coins", "description": "+2 Gold", "sprite": {"sheet": "cards", "x": 1585, "y": 1431, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 3, "name": "Coins", "description": "+3 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 4, "name": "Coins", "description": "+4 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "three-coins", "type": "gold", "value": 5, "name": "Coins", "description": "+5 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 1383, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 6, "name": "Coins", "description": "+6 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 7, "name": "Coins", "description": "+7 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "many-coins", "type": "gold", "value": 8, "name": "Coins", "description": "+8 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 855, "w": 32, "h": 32}},
+        {"slug": "lot-of-coins", "type": "gold", "value": 9, "name": "Coins", "description": "+9 Gold", "sprite": {"sheet": "cards", "x": 1633, "y": 807, "w": 32, "h": 32}}
     ]
 }

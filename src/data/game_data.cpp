@@ -3,6 +3,7 @@
 
 #include "core/paths.h"
 #include "core/slugs.h"
+#include "core/sprite_rects.h"
 
 #include <algorithm>
 #include <cctype>
@@ -464,11 +465,20 @@ Card CardRegistry::getCard(CardType type, int value) const {
     if (valIt != typeIt->second.end()) {
       const auto& e = valIt->second;
       return Card{
-        e.slug, e.type, e.value, e.name, e.description, e.spriteX, e.spriteY, e.spriteW, e.spriteH
+        e.slug,
+        e.type,
+        e.value,
+        e.name,
+        e.description,
+        e.spriteX,
+        e.spriteY,
+        e.spriteW,
+        e.spriteH,
+        e.slug
       };
     }
   }
-  return Card{"", type, value, "", "", 0, 0, 0, 0};
+  return Card{"", type, value, "", "", 0, 0, 0, 0, ""};
 }
 
 Card CardRegistry::getMonster(const std::string& biome, int value) const {
@@ -511,10 +521,11 @@ Card CardRegistry::getMonster(const std::string& biome, int value) const {
       entry->spriteX,
       entry->spriteY,
       entry->spriteW,
-      entry->spriteH
+      entry->spriteH,
+      biome + "-" + std::to_string(sourceValue)
     };
   }
-  return Card{"", CardType::Monster, value, "", "", 0, 0, 0, 0};
+  return Card{"", CardType::Monster, value, "", "", 0, 0, 0, 0, ""};
 }
 
 bool CardRegistry::hasCard(CardType type, int value) const {
@@ -625,9 +636,24 @@ Card ItemRegistry::getItem(const std::string& slug) const {
   if (it != _bySlug.end()) {
     const auto& e = it->second;
     CardType type = (e.type == "drop") ? CardType::Drop : CardType::Item;
-    return Card{e.slug, type, 0, e.name, e.description, e.spriteX, e.spriteY, e.spriteW, e.spriteH};
+    return Card{
+      e.slug, type, 0, e.name, e.description, e.spriteX, e.spriteY, e.spriteW, e.spriteH, e.slug
+    };
   }
-  return Card{slug, CardType::Item, 0, slug, "", 0, 0, 0, 0};
+  return Card{slug, CardType::Item, 0, slug, "", 0, 0, 0, 0, ""};
+}
+
+std::string ItemRegistry::slugForHash(uint64_t hash) const {
+  if (_bySlug.empty()) {
+    return "";
+  }
+  std::vector<std::string> slugs;
+  slugs.reserve(_bySlug.size());
+  for (const auto& [slug, entry] : _bySlug) {
+    slugs.push_back(slug);
+  }
+  std::sort(slugs.begin(), slugs.end());
+  return slugs[static_cast<size_t>(hash % slugs.size())];
 }
 
 bool ItemRegistry::hasItem(const std::string& slug) const {
@@ -709,10 +735,16 @@ bool HeroRegistry::loadFromJsonStrict(
         }
       }
     }
-    int unusedW = 0;
-    int unusedH = 0;
     entryOk &= strictSprite(
-      e, hero.spriteX, hero.spriteY, unusedW, unusedH, diagnostics, sourceName, where, false
+      e,
+      hero.spriteX,
+      hero.spriteY,
+      hero.spriteW,
+      hero.spriteH,
+      diagnostics,
+      sourceName,
+      where,
+      true
     );
     if (
       !intInRange(lifeMax, 0, 100000) || !intInRange(shield, 0, 100000) ||
@@ -765,6 +797,8 @@ HeroData HeroRegistry::getHero(const std::string& slug) const {
   hero.locked = true;
   hero.spriteX = 0;
   hero.spriteY = 0;
+  hero.spriteW = 0;
+  hero.spriteH = 0;
   return hero;
 }
 
@@ -1168,7 +1202,35 @@ void enrichBoard(
   const ItemRegistry& items,
   const std::string& biome
 ) {
+  // Board-content hash for generic item resolution (T043): computed once
+  // before any mutation so every generic item slot on this board picks a
+  // deterministic registry item. Resolution is idempotent — resolved
+  // slugs are specific on later re-enrichment calls and pass through.
+  auto mixHash = [](uint64_t hash, uint64_t value) {
+    hash ^= value + 0x9e3779b97f4a7c15ULL + (hash << 6) + (hash >> 2);
+    return hash;
+  };
+  uint64_t boardHash = 1469598103934665603ULL;
+  for (const auto& rowSlots : board) {
+    for (const auto& slot : rowSlots) {
+      const Card& card = slot.card;
+      boardHash = mixHash(
+        boardHash,
+        static_cast<uint64_t>(static_cast<int>(card.cardType)) * 31 +
+          static_cast<uint64_t>(static_cast<uint32_t>(card.value)) * 131 +
+          static_cast<uint64_t>(static_cast<uint32_t>(card.spriteX)) * 7 +
+          static_cast<uint64_t>(static_cast<uint32_t>(card.spriteW)) + (slot.placed ? 1 : 0) * 17 +
+          (slot.consumed ? 2 : 0) * 19
+      );
+      for (char ch : card.slug) {
+        boardHash = mixHash(boardHash, static_cast<unsigned char>(ch));
+      }
+    }
+  }
+
+  int rowIndex = 0;
   for (auto& row : board) {
+    int colIndex = 0;
     for (auto& slot : row) {
       if (isEmptySlot(slot)) {
         continue;
@@ -1188,6 +1250,7 @@ void enrichBoard(
           c.spriteY = enriched.spriteY;
           c.spriteW = enriched.spriteW;
           c.spriteH = enriched.spriteH;
+          c.visualSlug = enriched.visualSlug;
         }
         break;
       }
@@ -1203,11 +1266,25 @@ void enrichBoard(
           c.spriteY = enriched.spriteY;
           c.spriteW = enriched.spriteW;
           c.spriteH = enriched.spriteH;
+          c.visualSlug = enriched.visualSlug;
         }
         break;
       }
       case CardType::Item:
       case CardType::Drop: {
+        // Generic board item cards (slug "item" or empty, from generation)
+        // resolve to a real registry item (T043, web get_random_card):
+        // deterministic pick from the board hash + slot position.
+        if (
+          c.cardType == CardType::Item && (c.slug.empty() || c.slug == std::string(Cards::Item))
+        ) {
+          uint64_t slotHash =
+            mixHash(boardHash, static_cast<uint64_t>(rowIndex * 3 + colIndex + 1));
+          std::string resolved = items.slugForHash(slotHash);
+          if (!resolved.empty()) {
+            c.slug = resolved;
+          }
+        }
         if (c.name.empty() && !c.slug.empty()) {
           c.name = displayName(c.slug);
         }
@@ -1220,6 +1297,7 @@ void enrichBoard(
             c.spriteY = enriched.spriteY;
             c.spriteW = enriched.spriteW;
             c.spriteH = enriched.spriteH;
+            c.visualSlug = enriched.visualSlug;
           }
         }
         break;
@@ -1230,12 +1308,43 @@ void enrichBoard(
         if (c.name.empty() && !c.slug.empty()) {
           c.name = displayName(c.slug);
         }
+        // Place/biome/end slugs carry no registry sprite entries; their
+        // 32x32 atlas rects are pinned in sprite_rects.h (T041, web CSS).
+        const SpriteRects::RectI* rect = nullptr;
+        if (c.slug == Cards::Chest) {
+          rect = &SpriteRects::Cards::Chest;
+        } else if (c.slug == Cards::GoldenChest) {
+          rect = &SpriteRects::Cards::GoldenChest;
+        } else if (c.slug == Cards::Forest) {
+          rect = &SpriteRects::Cards::Forest;
+        } else if (c.slug == Cards::Desert) {
+          rect = &SpriteRects::Cards::Desert;
+        } else if (c.slug == Cards::Cave) {
+          rect = &SpriteRects::Cards::Cave;
+        } else if (c.slug == Cards::EnchantedLands) {
+          rect = &SpriteRects::Cards::EnchantedLands;
+        } else if (c.slug == Cards::Abyss) {
+          rect = &SpriteRects::Cards::Abyss;
+        } else if (c.slug == Cards::Underworld) {
+          rect = &SpriteRects::Cards::Underworld;
+        } else if (c.slug == Cards::End) {
+          rect = &SpriteRects::Cards::End;
+        }
+        if (rect != nullptr) {
+          c.spriteX = rect->x;
+          c.spriteY = rect->y;
+          c.spriteW = rect->w;
+          c.spriteH = rect->h;
+          c.visualSlug = c.slug;
+        }
         break;
       }
       default:
         break;
       }
+      ++colIndex;
     }
+    ++rowIndex;
   }
 }
 

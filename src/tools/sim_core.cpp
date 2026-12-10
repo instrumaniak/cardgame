@@ -154,8 +154,16 @@ SimResult runSim(const data::AllRegistries& regs, uint32_t seed, const SimConfig
   LevelConfig activeConfig = configFor(regs, config, state);
   auto generateNextBoard = [&]() {
     activeConfig = configFor(regs, config, state);
-    auto biomes = logic::getAvailableBiomes(state.currentLevel, state.visitedBiomes);
-    auto generated = logic::generateBoard(activeConfig, state.currentLevel, biomes, *boardRng);
+    // T043: same generation wiring as GameScreen (initial biome sampled
+    // once, exit choices from not-done groups, chest back-card mode).
+    logic::ensureInitialBiome(state, *boardRng);
+    std::vector<std::string> exitChoices;
+    if (!state.inChest && state.currentLevel < 6) {
+      exitChoices = logic::nextLevelBiomeChoices(state.visitedBiomes, *boardRng);
+    }
+    auto generated = logic::generateBoard(
+      activeConfig, state.currentLevel, state.currentBiome, exitChoices, state.inChest, *boardRng
+    );
     state.board = std::move(generated.slots);
     state.currentBiome = generated.biome;
     state.currentRow = 0;
@@ -200,7 +208,13 @@ SimResult runSim(const data::AllRegistries& regs, uint32_t seed, const SimConfig
     logic::PlayerSummary before = logic::summarizePlayer(state);
     Card playedCard =
       state.board[static_cast<size_t>(state.currentRow)][static_cast<size_t>(col)].card;
+    bool wasInChest = state.inChest;
     CardEffect effect = logic::playCard(state, state.currentRow, col, *effectsRng, activeConfig);
+    // Chest exit restores the main board in place (T043): refresh the
+    // active config from the chest config back to the main level config.
+    if (wasInChest && !state.inChest) {
+      activeConfig = configFor(regs, config, state);
+    }
     data::enrichBoard(state.board, regs.cards, regs.items, state.currentBiome);
     logic::PlayerSummary after = logic::summarizePlayer(state);
     logic::InventoryDiff diff = logic::diffInventory(before.inventorySlugs, after.inventorySlugs);

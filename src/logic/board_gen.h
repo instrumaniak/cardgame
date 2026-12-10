@@ -59,11 +59,20 @@ T weightedPick(const std::vector<std::pair<T, int>>& rates, std::mt19937& rng) {
   return rates.back().first; // unreachable for total > 0
 }
 
-// Generate a full board for a level
+// Generate a full board (T043 web rules).
+// - `biomeSlug` is the current biome (monster art; chest back-card slug).
+//   Empty falls back by level (abyss below 3, underworld from 3).
+// - `exitBiomeChoices` are the main board's last-row biome cards
+//   (1 -> centre, 2 -> edges, >=3 -> all slots); ignored on level 6
+//   (End card centre) and inside chests (back card centre).
+// - `inChest` selects chest generation: no places/items/boss seeded,
+//   sparse rows use the same reachability patterns as the main board.
 GeneratedBoard generateBoard(
   const LevelConfig& config,
   int level,
-  const std::vector<std::string>& availableBiomes,
+  const std::string& biomeSlug,
+  const std::vector<std::string>& exitBiomeChoices,
+  bool inChest,
   std::mt19937& rng
 );
 

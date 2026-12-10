@@ -265,6 +265,72 @@ TEST_CASE("playCard — place card enters chest") {
   CHECK(gs.chestType == Cards::Chest);
 }
 
+TEST_CASE("playCard — biome records visit, adopts biome, applies bonuses (T043)") {
+  std::mt19937 rng(42);
+  GameState gs = makeGame(3, 5, 20);
+  gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::Apple));
+  gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::RingOfProtection));
+  gs.player.inventory.items.push_back(makeCard(CardType::Item, 0, Cards::RingOfProtection));
+
+  placeCard(gs, 0, 1, makeCard(CardType::Biome, 0, Cards::Cave));
+  playCard(gs, 0, 1, rng);
+
+  CHECK(gs.currentLevel == 2);
+  CHECK(gs.currentBiome == std::string(Cards::Cave));
+  CHECK(gs.visitedBiomes.size() == 1);
+  CHECK(gs.visitedBiomes[0] == std::string(Cards::Cave));
+  CHECK(gs.player.health.current == 15); // apple: +10 on level change
+  CHECK(gs.player.shield.value == 10);   // ring of protection: +5 each
+}
+
+TEST_CASE("playCard — chest round trip restores main board (T043)") {
+  std::mt19937 rng(42);
+  GameState gs = makeGame(3, 20, 20);
+  placeCard(gs, 0, 1, makeCard(CardType::Place, 0, Cards::Chest));
+  placeCard(gs, 1, 1, makeCard(CardType::Gold, 5, Cards::ThreeCoins));
+  placeCard(gs, 2, 1, makeCard(CardType::Biome, 0, Cards::End));
+
+  playCard(gs, 0, 1, rng);
+  CHECK(gs.inChest);
+  CHECK(gs.hasSavedBoard);
+  CHECK(gs.savedRow == 0);
+  CHECK(gs.savedCol == 1);
+
+  // Swap in a synthetic chest board (as GameScreen generation would).
+  gs.board.assign(2, std::vector<CardSlot>(3));
+  gs.currentRow = 0;
+  gs.currentCol = 1;
+  placeCard(gs, 1, 1, makeCard(CardType::Biome, 0, Cards::Forest));
+
+  placeCard(gs, 0, 1, makeCard(CardType::Gold, 3, Cards::ThreeCoins));
+  playCard(gs, 0, 1, rng);
+  CHECK(gs.inChest);
+
+  playCard(gs, 1, 1, rng); // chest exit biome card
+  CHECK_FALSE(gs.inChest);
+  CHECK(gs.chestType.empty());
+  CHECK_FALSE(gs.hasSavedBoard);
+  CHECK(gs.board.size() == 3);
+  CHECK(gs.currentRow == 1); // advanced past the chest-entry row
+  CHECK(gs.currentCol == 1);
+  CHECK(gs.status == GameStatus::Ready);
+  CHECK(gs.board[0][1].consumed); // entry slot stayed consumed
+  CHECK_FALSE(gs.board[1][1].consumed);
+}
+
+TEST_CASE("playCard — chest exit without snapshot regenerates main (T043)") {
+  std::mt19937 rng(42);
+  GameState gs = makeGame(2, 20, 20);
+  gs.inChest = true;
+  gs.chestType = std::string(Cards::Chest);
+  placeCard(gs, 1, 1, makeCard(CardType::Biome, 0, Cards::Forest));
+
+  gs.currentRow = 1;
+  playCard(gs, 1, 1, rng);
+  CHECK_FALSE(gs.inChest);
+  CHECK(gs.status == GameStatus::NotReady);
+}
+
 TEST_CASE("playCard — end card triggers win") {
   std::mt19937 rng(42);
 

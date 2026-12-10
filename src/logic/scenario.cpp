@@ -614,7 +614,7 @@ bool applyScenarioOperations(
         // GameScreen::debugApplyScenario replaces this with the enriched
         // registry card and enforces allowMultiple there.
         state.player.inventory.items.push_back(
-          Card{op.itemSlug, CardType::Item, 0, op.itemSlug, "", 0, 0, 0, 0}
+          Card{op.itemSlug, CardType::Item, 0, op.itemSlug, "", 0, 0, 0, 0, ""}
         );
       } else {
         bool removed = false;
@@ -649,7 +649,7 @@ bool applyScenarioOperations(
       slot.consumed = false;
       slot.revealed = false;
     } else if (op.op == "clear") {
-      slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+      slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0, ""};
       slot.placed = false;
       slot.consumed = false;
       slot.revealed = false;

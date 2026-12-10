@@ -119,9 +119,11 @@ Policy rulings implemented with the lab (full list in the T039 file):
 - Reload policy: re-enrich only, never regenerate; last-good kept on
   failure. Account-save semantics (checked/atomic, never overwrite a
   non-Valid original) are unchanged.
-- Chest dead state (`inChest` sticky, `chestRowsRemaining` unused,
-  `visitedBiomes` never appended) is preserved faithfully — sims and
-  scenarios mirror production instead of inventing fixed behavior.
+- Chest state (`chestRowsRemaining` still unused) was repaired in T043:
+  entering a chest snapshots the main board and the exit card restores
+  it (advancing one row); `visitedBiomes` is now appended on biome
+  transitions with web group-drain progression — sims and scenarios
+  mirror production.
 - Intentional behavior change from active-config threading: passive-monster
   replacement loot in chests now comes from the chest config
   (`getChestConfig`, monsterRate 0) instead of the level config, per the

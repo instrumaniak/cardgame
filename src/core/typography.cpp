@@ -27,6 +27,8 @@ StyleDef getStyleDef(TextStyle style) {
     return {FntKeys::Zepto, 16.0f};
   case TextStyle::CardStat:
     return {FntKeys::PearSoda, 32.0f};
+  case TextStyle::CardName:
+    return {FntKeys::PearSoda, 20.0f};
   case TextStyle::Label:
     return {FntKeys::Zepto, 12.0f};
   }

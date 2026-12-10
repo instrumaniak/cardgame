@@ -75,6 +75,32 @@ int getHeroLifeMaxModifier(const std::vector<Card>& items, int heroLifeMax) {
   return hasCursedShield ? -(heroLifeMax - 1) : modifier;
 }
 
+int getGoldCardMultiplier(const std::vector<Card>& items) {
+  return hasItem(items, Cards::Amethyst) ? 1 : 0;
+}
+
+int getCardDisplayValue(const Card& card, const std::vector<Card>& items, int& modifierOut) {
+  modifierOut = 0;
+  switch (card.cardType) {
+  case CardType::Monster:
+    modifierOut = getMonsterCardModifier(items);
+    break;
+  case CardType::Heal:
+    modifierOut = getHealCardModifier(items);
+    break;
+  case CardType::Shield:
+    modifierOut = getShieldCardModifier(items);
+    break;
+  case CardType::Gold:
+    modifierOut = getGoldCardMultiplier(items) * card.value;
+    break;
+  default:
+    break;
+  }
+  int display = card.value + modifierOut;
+  return display < 0 ? 0 : display;
+}
+
 int getNbRowsHidden(const std::vector<Card>& items) {
   int count = 0;
   for (const auto& item : items) {

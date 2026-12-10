@@ -86,6 +86,12 @@ game -> lose -> (new run) -> game / (back) -> home
 | biome | hero-frame | dark bg |
 | end | light-frame | gold glow |
 
+T041 correction: the BG colors above are the web card's right-half tint
+(5% opacity) and frame colours — the card body is cream `#f4e3cb`
+(item/drop override to dark `#272620`, place to `#f3d19f`), with the
+parchment deco overlay per type. The badge value is modifier-adjusted
+with an up/down arrow (see `specs/raylib-cpp/03-ui-systems.md`).
+
 ### Localization
 - English (EN) and French (FR)
 - Language stored in account config

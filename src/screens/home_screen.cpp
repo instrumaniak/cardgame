@@ -114,16 +114,70 @@ void HomeScreen::draw() {
 
   render::drawHeroGrid(*_res, _heroes, HOME_GRID_Y, _selectedIndex, _dragSourceIndex);
 
-  // Discoverability hint in the spare space below the grid (T040 gate): the
-  // tap-select -> tap-drop flow has no button to advertise it.
+  // Below-grid area (T041): the selected hero's name + description (web
+  // .hero-description), falling back to the T040 discoverability hint when
+  // nothing is selected — the tap-select -> tap-drop flow has no button.
   {
-    const char* hint = "Drag a hero onto the card, or tap a hero then tap the card";
-    Vector2 hintSize = render::measureText(*_res, render::TextStyle::Label, hint);
-    float hintX = (DESIGN_WIDTH - hintSize.x) / 2.0f;
     float hintY = HOME_GRID_Y + HERO_GRID_ROWS * (HOME_HERO_CARD_H + HERO_GRID_GAP) + 8.0f;
-    render::drawTextOutlined(
-      *_res, render::TextStyle::Label, hint, hintX, hintY, Colors::BodyGold, BLACK, 1.0f
-    );
+    if (selectedHeroPtr != nullptr && !selectedHeroPtr->locked) {
+      Vector2 nameSize =
+        render::measureText(*_res, render::TextStyle::Heading, selectedHeroPtr->name.c_str());
+      render::drawText(
+        *_res,
+        render::TextStyle::Heading,
+        selectedHeroPtr->name.c_str(),
+        (DESIGN_WIDTH - nameSize.x) / 2.0f,
+        hintY,
+        Colors::BodyGold
+      );
+
+      const float maxWidth = DESIGN_WIDTH - 80.0f;
+      float lineY = hintY + nameSize.y + 6.0f;
+      const std::string& description = selectedHeroPtr->description;
+      size_t start = 0;
+      while (start < description.size()) {
+        // Greedy word wrap, centred lines.
+        size_t end = start;
+        size_t lastSpace = std::string::npos;
+        while (end < description.size()) {
+          size_t next = description.find(' ', end);
+          size_t wordEnd = next == std::string::npos ? description.size() : next;
+          std::string candidate = description.substr(start, wordEnd - start);
+          Vector2 size = render::measureText(*_res, render::TextStyle::Body, candidate.c_str());
+          if (size.x > maxWidth && wordEnd > start) {
+            break;
+          }
+          lastSpace = next;
+          end = next == std::string::npos ? description.size() : next + 1;
+          if (next == std::string::npos) {
+            break;
+          }
+        }
+        size_t lineEnd = (end >= description.size()) ? description.size() : lastSpace;
+        if (lineEnd == std::string::npos || lineEnd <= start) {
+          lineEnd = end;
+        }
+        std::string line = description.substr(start, lineEnd - start);
+        Vector2 size = render::measureText(*_res, render::TextStyle::Body, line.c_str());
+        render::drawText(
+          *_res,
+          render::TextStyle::Body,
+          line.c_str(),
+          (DESIGN_WIDTH - size.x) / 2.0f,
+          lineY,
+          Colors::BodyGold
+        );
+        lineY += size.y + 2.0f;
+        start = lineEnd + 1;
+      }
+    } else {
+      const char* hint = "Drag a hero onto the card, or tap a hero then tap the card";
+      Vector2 hintSize = render::measureText(*_res, render::TextStyle::Label, hint);
+      float hintX = (DESIGN_WIDTH - hintSize.x) / 2.0f;
+      render::drawTextOutlined(
+        *_res, render::TextStyle::Label, hint, hintX, hintY, Colors::BodyGold, BLACK, 1.0f
+      );
+    }
   }
 
   if (_dragging && _dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
@@ -147,6 +201,8 @@ void HomeScreen::buildHeroGrid() {
     hero.startingItems = save.bag;
     hero.spriteX = heroData.spriteX;
     hero.spriteY = heroData.spriteY;
+    hero.spriteW = heroData.spriteW;
+    hero.spriteH = heroData.spriteH;
     hero.locked = save.locked;
     _heroes.push_back(hero);
   }

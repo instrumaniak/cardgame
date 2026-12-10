@@ -35,3 +35,4 @@ Licence review lives in NOTICE; Zepto-Regular.ttf is local-only
 | `assets/img/light-frame.png` | aeb08d0b6136966dd987fd6dac511b6be4ba5914be6cfecabdcf26f5c83f7be5 |
 | `assets/img/pointer.png` | 17319b9cfd62a54f9a0d423e048543ccf01b16927484b04cb1b27683b0d9f6cc |
 | `assets/img/shards.png` | 83ce22ac2a587dc9cd65b04528309c46de490d760f1f7c90c66756d20712ccf2 |
+| `assets/img/shield-stat.png` | 419cb5c1a98c4056d5701638f1a5b95621b017abeb6856fd4ff835ecebe6b426 |

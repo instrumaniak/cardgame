@@ -39,7 +39,7 @@ Define the 6 main levels, chest sub-locations, and biome progression system.
 
 **Golden Chest** (3 rows):
 - Rates: item:55, shield:15, heal:15, gold:15
-- Cards/Row: 5/10/85
+- Cards/Row: 10/15/75
 
 **Level 5 Chest** (wider rows):
 - Cards/Row: 20/30/50
@@ -77,7 +77,7 @@ function getChestConfig(chestType, level):
     if chestType == "chest":
         config = {rows: 2, rates: {item:70, shield:10, heal:10, gold:10}, cardsPerRow: [5,10,85]}
     elif chestType == "golden_chest":
-        config = {rows: 3, rates: {item:55, shield:15, heal:15, gold:15}, cardsPerRow: [5,10,85]}
+        config = {rows: 3, rates: {item:55, shield:15, heal:15, gold:15}, cardsPerRow: [10,15,75]}
     
     // Level 5 chests have wider rows
     if level == 5:
@@ -86,17 +86,18 @@ function getChestConfig(chestType, level):
     return config
 ```
 
-### Biome Selection
-```
-function getAvailableBiomes(level, doneBiomes):
-    allBiomes = {
-        1: ["forest", "cave", "enchanted_lands", "desert"],
-        2: ["abyss"],
-        3: ["underworld"],
-    }
-    biomes = allBiomes[level] or allBiomes[1]
-    return filter(biomes, b => !doneBiomes.includes(b))
-```
+### Biome Selection (T043 correction — web semantics)
+
+The biome *groups* above are data-file levels, not game levels. The run
+starts by sampling one group-1 biome and recording it in `done`. The
+main board's last row offers the not-done biomes of the lowest group
+that still has any (3 -> slots 0,1,2; 2 -> slots 0,2; 1 -> slot 1);
+playing one records it in `done`, adopts it as the current biome, and
+advances the game level. Groups drain in order (all of group 1, then
+abyss, then underworld), so level 6 — always reached after underworld —
+places the End card. Sparse rows use reachability-safe patterns
+(1 card -> centre, 2 cards -> {0,1}/{0,2}/{1,2}) so every row is
+playable from any hero column.
 
 ## Acceptance Criteria
 - [ ] 6 levels with correct row counts and rates

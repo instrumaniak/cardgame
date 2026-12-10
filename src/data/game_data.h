@@ -5,6 +5,7 @@
 #include "core/entities.h"
 #include "core/types.h"
 
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -48,7 +49,7 @@ struct HeroData {
   int cost;
   bool locked;
   std::vector<std::string> startingItems;
-  int spriteX, spriteY;
+  int spriteX, spriteY, spriteW, spriteH;
 };
 
 struct LevelData {
@@ -115,6 +116,9 @@ public:
   );
   Card getItem(const std::string& slug) const;
   bool hasItem(const std::string& slug) const;
+  // Deterministic pseudo-random item slug for a generic board item card
+  // (T043): sorted registry slugs indexed by hash. Empty registry -> "".
+  std::string slugForHash(uint64_t hash) const;
   const ItemEntry* entry(const std::string& slug) const;
 };
 
