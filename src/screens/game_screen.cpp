@@ -16,6 +16,9 @@
 #include "raylib.h"
 #include "render/board_draw.h"
 #include "render/card_draw.h"
+#ifdef CARDGAME_DEBUG_TOOLS
+#include "render/debug_draw.h"
+#endif
 #include "render/hero_draw.h"
 #include "render/hero_panel.h"
 #include "render/hud_draw.h"
@@ -26,6 +29,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#ifdef CARDGAME_DEBUG_TOOLS
+#include <fstream>
+#include <sstream>
+#endif
 
 namespace game {
 
@@ -51,6 +58,29 @@ void GameScreen::onEnter() {
   _account = loadOrCreateAccount();
 
   _regs = data::loadAllRegistries();
+  // Surface strict-loader diagnostics instead of failing silently (T039).
+  for (const auto& error : _regs.diagnostics.errors) {
+    TraceLog(LOG_WARNING, "DATA: %s", error.c_str());
+  }
+  for (const auto& warning : _regs.diagnostics.warnings) {
+    TraceLog(LOG_WARNING, "DATA: %s", warning.c_str());
+  }
+
+#ifdef CARDGAME_DEBUG_TOOLS
+  {
+    const char* tracePath = std::getenv("CARDGAME_TRACE_FILE");
+    _traceWriter.open(tracePath ? tracePath : "build/debug/trace.jsonl");
+    if (!_traceWriter.isOpen()) {
+      TraceLog(LOG_WARNING, "LAB: trace file unavailable at %s", _traceWriter.path().c_str());
+    } else {
+      for (const auto& error : _regs.diagnostics.errors) {
+        _traceWriter.writeWarning(error);
+      }
+    }
+    _deferBoardTrace = true;
+    _pendingBoardTrace = false;
+  }
+#endif
 
   _delayTimer = 0.0f;
   _isDelaying = false;
@@ -60,6 +90,57 @@ void GameScreen::onEnter() {
   _monsterAttacking = false;
 
   initGameState();
+
+#ifdef CARDGAME_DEBUG_TOOLS
+  _deferBoardTrace = false;
+  if (_traceWriter.isOpen()) {
+    _traceWriter.writeRunStart(
+      _game.player.heroSlug,
+      _game.currentLevel,
+      _runSeed,
+      _hasRunSeed,
+      logic::boardFingerprint(_game)
+    );
+    if (_pendingBoardTrace) {
+      _traceWriter.writeBoardGenerated(
+        _pendingBoardLevel,
+        _pendingBoardBiome,
+        _pendingBoardInChest,
+        _pendingBoardChestType,
+        _pendingBoardFingerprint,
+        _pendingPlacedCount,
+        _pendingMonsterCount
+      );
+      _pendingBoardTrace = false;
+    }
+  }
+  // Optional scenario import: CARDGAME_SCENARIO_FILE points at scenario
+  // JSON (e.g. an F7 state.json dump) applied atomically after init.
+  if (const char* scenarioPath = std::getenv("CARDGAME_SCENARIO_FILE")) {
+    std::ifstream in(scenarioPath);
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+    logic::Scenario scenario;
+    logic::ScenarioDiagnostics scenarioDiagnostics;
+    std::string source = scenarioPath;
+    if (
+      !in.is_open() || !logic::parseScenario(buffer.str(), scenario, scenarioDiagnostics, source) ||
+      !debugApplyScenario(scenario, scenarioDiagnostics)
+    ) {
+      for (const auto& error : scenarioDiagnostics.errors) {
+        TraceLog(LOG_WARNING, "LAB SCENARIO: %s", error.c_str());
+        if (_traceWriter.isOpen()) {
+          _traceWriter.writeWarning(error);
+        }
+      }
+      if (scenarioDiagnostics.errors.empty()) {
+        TraceLog(LOG_WARNING, "LAB SCENARIO: cannot open %s", scenarioPath);
+      }
+    } else {
+      TraceLog(LOG_INFO, "LAB SCENARIO: applied %s", scenarioPath);
+    }
+  }
+#endif
 }
 
 void GameScreen::onExit() {}
@@ -73,6 +154,14 @@ void GameScreen::initGameState() {
 #if defined(CARDGAME_TEST_HOOKS) && !defined(PLATFORM_ANDROID)
   if (const char* seed = std::getenv("GAME_TEST_SEED")) {
     _rng.seed(static_cast<std::mt19937::result_type>(std::strtoul(seed, nullptr, 10)));
+  }
+#endif
+#ifdef CARDGAME_DEBUG_TOOLS
+  _hasRunSeed = false;
+  _runSeed = 0;
+  if (const char* seed = std::getenv("GAME_TEST_SEED")) {
+    _hasRunSeed = true;
+    _runSeed = static_cast<uint32_t>(std::strtoul(seed, nullptr, 10));
   }
 #endif
 
@@ -126,9 +215,19 @@ void GameScreen::generateBoard() {
   LevelConfig config;
   if (_game.inChest) {
     config = logic::getChestConfig(_game.chestType, _game.currentLevel);
+  } else if (_regs.levels.size() > 0) {
+    // T039 wiring: levels.json drives production generation. Parity with the
+    // former compiled table is gated by unit tests over all 6 levels.
+    config = _regs.levels.toLevelConfig(_game.currentLevel);
   } else {
     config = logic::getLevelConfig(_game.currentLevel);
   }
+  generateBoardWithConfig(config);
+}
+
+void GameScreen::generateBoardWithConfig(const LevelConfig& config) {
+  _activeConfig = config;
+  _hasActiveConfig = true;
 
   auto biomes = logic::getAvailableBiomes(_game.currentLevel, _game.visitedBiomes);
   auto result = logic::generateBoard(config, _game.currentLevel, biomes, _rng);
@@ -139,6 +238,43 @@ void GameScreen::generateBoard() {
   _game.currentCol = 1;
 
   data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
+
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (_traceWriter.isOpen()) {
+    int placedCount = 0;
+    int monsterCount = 0;
+    for (const auto& rowSlots : _game.board) {
+      for (const auto& slot : rowSlots) {
+        if (!isEmptySlot(slot)) {
+          ++placedCount;
+          if (slot.card.cardType == CardType::Monster) {
+            ++monsterCount;
+          }
+        }
+      }
+    }
+    if (_deferBoardTrace) {
+      _pendingBoardTrace = true;
+      _pendingBoardLevel = _game.currentLevel;
+      _pendingBoardBiome = _game.currentBiome;
+      _pendingBoardInChest = _game.inChest;
+      _pendingBoardChestType = _game.chestType;
+      _pendingBoardFingerprint = logic::boardFingerprint(_game);
+      _pendingPlacedCount = placedCount;
+      _pendingMonsterCount = monsterCount;
+    } else {
+      _traceWriter.writeBoardGenerated(
+        _game.currentLevel,
+        _game.currentBiome,
+        _game.inChest,
+        _game.chestType,
+        logic::boardFingerprint(_game),
+        placedCount,
+        monsterCount
+      );
+    }
+  }
+#endif
 
   if (_res) {
     playSfx(*_res, Sfx::DealCard);
@@ -234,6 +370,11 @@ void GameScreen::update(float dt) {
 }
 
 void GameScreen::handleDragStart(Vector2 mousePos) {
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (_debugInputCaptured) {
+    return; // debug panel owns the pointer this frame
+  }
+#endif
   if (_game.status != GameStatus::Ready) {
     return;
   }
@@ -330,10 +471,36 @@ void GameScreen::handleDragEnd(Vector2 /*mousePos*/) {
       }
     }
 
-    CardEffect effect = logic::playCard(_game, row, col, _rng);
+    // Trace capture (no RNG draws: summaries only) around production play.
+    // Lab builds only: shipping binaries contain no trace capture code.
+#ifdef CARDGAME_DEBUG_TOOLS
+    logic::PlayerSummary beforeSummary = logic::summarizePlayer(_game);
+#endif
+    CardEffect effect = _hasActiveConfig ? logic::playCard(_game, row, col, _rng, _activeConfig)
+                                         : logic::playCard(_game, row, col, _rng);
     // A slain monster is replaced by loot, which may itself be a monster with
     // no sprite data. Re-enrich so every visible card has art.
     data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
+#ifdef CARDGAME_DEBUG_TOOLS
+    _lastTrace = logic::makeTurnTrace(beforeSummary, row, col, _dyingCard, effect, _game);
+    _hasLastTrace = true;
+    if (_traceWriter.isOpen()) {
+      _traceWriter.writeCardPlayed(_lastTrace);
+      std::string replacement;
+      int replacementRow = -1;
+      int replacementCol = -1;
+      if (
+        effect.monsterAttacked && row + 1 < static_cast<int>(_game.board.size()) &&
+        col < static_cast<int>(_game.board[row + 1].size())
+      ) {
+        replacementRow = row + 1;
+        replacementCol = col;
+        const Card& loot = _game.board[replacementRow][replacementCol].card;
+        replacement = logic::cardTypeToScenarioString(loot.cardType) + ":" + loot.slug;
+      }
+      _traceWriter.writeCardResolved(_lastTrace, replacement, replacementRow, replacementCol);
+    }
+#endif
     if (effect.soundEffect != Sfx::None) {
       playSfx(*_res, effect.soundEffect);
     }
@@ -430,6 +597,10 @@ void GameScreen::draw() {
 
   ClearBackground(BLACK);
 
+  bool revealHidden = false;
+#ifdef CARDGAME_DEBUG_TOOLS
+  revealHidden = _debugRevealHidden;
+#endif
   render::drawBoard(
     *_res,
     _game.board,
@@ -438,8 +609,14 @@ void GameScreen::draw() {
     BOARD_ACTIVE_ROW_Y,
     _game.player.inventory.items,
     _hoveredCol,
-    _hoverValid
+    _hoverValid,
+    revealHidden
   );
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (_debugRevealHidden) {
+    render::drawDebugBoard(_game, debugAnimationInfo(), BOARD_X, BOARD_ACTIVE_ROW_Y);
+  }
+#endif
 
   float hx = heroBoardX() + static_cast<float>(BOARD_CARD_WIDTH) / 2.0f;
   float hy = heroBoardY() + static_cast<float>(BOARD_CARD_HEIGHT) / 2.0f;
@@ -536,5 +713,352 @@ void GameScreen::draw() {
   }
   render::drawHud(*_res, _game.currentLevel, biomeName, _game.goldEarned, _game.effects);
 }
+
+#ifdef CARDGAME_DEBUG_TOOLS
+// --- T039 explicit inspection/mutation APIs ---------------------------------
+// All mutations validate bounds, preserve CardSlot invariants (placed /
+// consumed), and re-enrich so rendering never sees stale art. None of them
+// draw from _rng, so enabling the lab cannot perturb a run.
+
+int GameScreen::debugScore() const {
+  return calculateScore();
+}
+
+DebugAnimationInfo GameScreen::debugAnimationInfo() const {
+  DebugAnimationInfo info;
+  info.dragging = _dragging;
+  info.snapping = _snapping;
+  info.cardDying = _cardDying;
+  info.monsterAttacking = _monsterAttacking;
+  info.delaying = _isDelaying;
+  info.hoveredCol = _hoveredCol;
+  info.hoverValid = _hoverValid;
+  info.dyingRow = _dyingRow;
+  info.dyingCol = _dyingCol;
+  info.attackingRow = _attackingRow;
+  info.attackingCol = _attackingCol;
+  info.delayTimer = _delayTimer;
+  info.snapTimer = _snapTimer;
+  info.deathTimer = _deathTimer;
+  info.attackTimer = _attackTimer;
+  info.effectCount = _game.effects.size();
+  info.dragPosition = _dragPosition;
+  return info;
+}
+
+StateSnapshot GameScreen::debugSnapshot() const {
+  StateSnapshot snapshot = logic::captureSnapshot(_game, _rng);
+  snapshot.activeConfig = _activeConfig;
+  snapshot.hasActiveConfig = _hasActiveConfig;
+  return snapshot;
+}
+
+void GameScreen::debugResetTransientState() {
+  _dragging = false;
+  _snapping = false;
+  _cardDying = false;
+  _monsterAttacking = false;
+  _isDelaying = false;
+  _delayTimer = 0.0f;
+  _snapTimer = 0.0f;
+  _deathTimer = 0.0f;
+  _attackTimer = 0.0f;
+  _hoveredCol = -1;
+  _hoverValid = false;
+  _dyingRow = -1;
+  _dyingCol = -1;
+  _attackingRow = -1;
+  _attackingCol = -1;
+  _dragPosition = {0, 0};
+  _snapStart = {0, 0};
+  _snapEnd = {0, 0};
+  _hasLastTrace = false;
+  DragState& drag = getDragState();
+  drag.active = false;
+  drag.hoveredCol = -1;
+  drag.hoverValid = false;
+  drag.position = {0, 0};
+}
+
+bool GameScreen::debugRestore(const StateSnapshot& snapshot) {
+  logic::restoreSnapshot(snapshot, _game, _rng);
+  if (snapshot.hasActiveConfig) {
+    _activeConfig = snapshot.activeConfig;
+    _hasActiveConfig = true;
+  }
+  debugResetTransientState();
+  return true;
+}
+
+namespace {
+
+bool slotInBounds(const GameState& state, int row, int col) {
+  return row >= 0 && row < static_cast<int>(state.board.size()) && col >= 0 &&
+         col < static_cast<int>(state.board[static_cast<size_t>(row)].size());
+}
+
+} // anonymous namespace
+
+bool GameScreen::debugInjectCard(int row, int col, const Card& card) {
+  if (!slotInBounds(_game, row, col)) {
+    return false;
+  }
+  CardSlot& slot = _game.board[static_cast<size_t>(row)][static_cast<size_t>(col)];
+  slot.card = card;
+  slot.placed = true;
+  slot.consumed = false;
+  data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
+  return true;
+}
+
+bool GameScreen::debugClearCard(int row, int col) {
+  if (!slotInBounds(_game, row, col)) {
+    return false;
+  }
+  CardSlot& slot = _game.board[static_cast<size_t>(row)][static_cast<size_t>(col)];
+  slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+  slot.placed = false;
+  slot.consumed = false;
+  slot.revealed = false;
+  return true;
+}
+
+bool GameScreen::debugConsumeCard(int row, int col) {
+  if (!slotInBounds(_game, row, col)) {
+    return false;
+  }
+  CardSlot& slot = _game.board[static_cast<size_t>(row)][static_cast<size_t>(col)];
+  if (!slot.placed) {
+    return false;
+  }
+  slot.consumed = true;
+  return true;
+}
+
+bool GameScreen::debugAddItem(const std::string& slug) {
+  // T039 allowMultiple ruling: enforced here (debug/scenario/sim layer).
+  // Production pickup in logic::playCard has no registry access and is
+  // unchanged; check-data validates starting-item duplicates against this.
+  // Unknown slugs are rejected (no silent fallback cards via the lab API).
+  const data::ItemEntry* entry = _regs.items.entry(slug);
+  if (!entry) {
+    return false;
+  }
+  if (!entry->allowMultiple && logic::hasItem(_game.player.inventory.items, slug)) {
+    return false;
+  }
+  _game.player.inventory.items.push_back(_regs.items.getItem(slug));
+  return true;
+}
+
+bool GameScreen::debugRemoveItem(const std::string& slug) {
+  return logic::removeFirstItem(_game.player.inventory.items, slug);
+}
+
+bool GameScreen::debugSetPlayer(int health, int shield, int gold) {
+  int maxHp = logic::calcMaxHp(_game.player.inventory.items, _game.player.health.max);
+  _game.player.health.current = std::min(std::max(health, 0), std::max(maxHp, 0));
+  _game.player.shield.value = std::max(shield, 0);
+  _game.player.gold.amount = std::max(gold, 0);
+  return true;
+}
+
+void GameScreen::debugRegenerate(uint32_t seed) {
+  _rng.seed(seed);
+  _runSeed = seed;
+  _hasRunSeed = true;
+  debugResetTransientState();
+  generateBoard();
+  if (_traceWriter.isOpen()) {
+    _traceWriter.writeRegenerated(seed, logic::boardFingerprint(_game));
+  }
+}
+
+bool GameScreen::debugApplyScenario(
+  const logic::Scenario& scenario, logic::ScenarioDiagnostics& diagnostics
+) {
+  // Atomic from the caller's perspective: any failure restores the exact
+  // pre-apply snapshot (state + RNG + active config) and transient state.
+  StateSnapshot before = debugSnapshot();
+  auto fail = [this, &before]() {
+    debugRestore(before);
+    return false;
+  };
+
+  if (scenario.hasSeed) {
+    _rng.seed(scenario.seed);
+    _runSeed = scenario.seed;
+    _hasRunSeed = true;
+  }
+  _game.currentLevel = scenario.level;
+  _game.inChest = scenario.inChest;
+  _game.chestType = scenario.chestType;
+  _game.chestRowsRemaining = 0;
+  _game.visitedBiomes.clear();
+
+  if (!scenario.heroSlug.empty()) {
+    // Registry is lookup/defaults data (account save remains the playable
+    // source of truth in production): scenario heroes adopt registry base
+    // stats. Unknown slugs fall back to HeroRegistry defaults.
+    data::HeroData heroData = _regs.heroes.getHero(scenario.heroSlug);
+    _game.player.heroSlug = heroData.slug;
+    _game.player.health.max = heroData.lifeMax;
+  }
+
+  if (scenario.levelConfigOverrides.has_value()) {
+    generateBoardWithConfig(scenario.levelConfigOverrides.value());
+  } else {
+    generateBoard();
+  }
+  if (scenario.boardMode == "scripted") {
+    // Scripted boards start empty: operations define every placed slot.
+    for (auto& rowSlots : _game.board) {
+      for (auto& slot : rowSlots) {
+        slot.card = Card{"", CardType::Monster, 0, "", "", 0, 0, 0, 0};
+        slot.placed = false;
+        slot.consumed = false;
+        slot.revealed = false;
+      }
+    }
+  }
+  if (!scenario.biome.empty()) {
+    _game.currentBiome = scenario.biome;
+  }
+
+  // Starting items replace the inventory when the field is present (an
+  // explicit empty list means empty inventory); allowMultiple is enforced
+  // and unknown slugs rejected.
+  if (scenario.hasStartingItems) {
+    _game.player.inventory.items.clear();
+    for (const auto& slug : scenario.startingItems) {
+      const data::ItemEntry* entry = _regs.items.entry(slug);
+      if (!entry) {
+        diagnostics.addError("starting item '" + slug + "' is unknown");
+        return fail();
+      }
+      if (!entry->allowMultiple && logic::hasItem(_game.player.inventory.items, slug)) {
+        diagnostics.addError("starting item '" + slug + "' violates allowMultiple=false");
+        return fail();
+      }
+      _game.player.inventory.items.push_back(_regs.items.getItem(slug));
+    }
+  }
+  if (scenario.playerHealth >= 0) {
+    _game.player.health.current = scenario.playerHealth;
+  }
+  if (scenario.playerShield >= 0) {
+    _game.player.shield.value = scenario.playerShield;
+  }
+  if (scenario.playerGold >= 0) {
+    _game.player.gold.amount = scenario.playerGold;
+  }
+  int maxHp = logic::calcMaxHp(_game.player.inventory.items, _game.player.health.max);
+  _game.player.health.current = std::min(std::max(_game.player.health.current, 0), maxHp);
+  _game.player.shield.value = std::max(_game.player.shield.value, 0);
+  _game.player.gold.amount = std::max(_game.player.gold.amount, 0);
+
+  // Item operations go through the registry-aware helpers so injected
+  // items carry art and allowMultiple is enforced; board ops use pure logic.
+  logic::Scenario boardOnly = scenario;
+  std::vector<logic::ScenarioOp> boardOps;
+  for (const auto& op : scenario.operations) {
+    if (op.op == "addItem") {
+      if (!debugAddItem(op.itemSlug)) {
+        diagnostics.addError(
+          "addItem '" + op.itemSlug + "' rejected (unknown slug or allowMultiple policy)"
+        );
+        return fail();
+      }
+    } else if (op.op == "removeItem") {
+      if (!debugRemoveItem(op.itemSlug)) {
+        diagnostics.addWarning("removeItem '" + op.itemSlug + "' not in inventory");
+      }
+    } else {
+      boardOps.push_back(op);
+    }
+  }
+  boardOnly.operations = boardOps;
+  if (!logic::applyScenarioOperations(boardOnly, _game, diagnostics)) {
+    return fail();
+  }
+  data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
+  debugResetTransientState();
+  _game.currentRow = 0;
+  _game.currentCol = 1;
+  _game.status = GameStatus::Ready;
+  return true;
+}
+
+bool GameScreen::debugReloadData() {
+  data::AllRegistries fresh;
+  data::DataDiagnostics diagnostics;
+  bool ok = data::loadAllRegistriesStrict(fresh, diagnostics);
+  _reloadDiagnostics = diagnostics;
+  if (!ok) {
+    // Keep last-good registries; board and account save untouched.
+    for (const auto& error : diagnostics.errors) {
+      TraceLog(LOG_WARNING, "DATA RELOAD FAILED: %s", error.c_str());
+    }
+#ifdef CARDGAME_DEBUG_TOOLS
+    if (_traceWriter.isOpen()) {
+      _traceWriter.writeDataReload(false, diagnostics.errors);
+    }
+#endif
+    return false;
+  }
+  _regs = std::move(fresh);
+  // Policy ruling: re-enrich only, never regenerate the current board.
+  data::enrichBoard(_game.board, _regs.cards, _regs.items, _game.currentBiome);
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (_traceWriter.isOpen()) {
+    _traceWriter.writeDataReload(true, diagnostics.warnings);
+  }
+#endif
+  return true;
+}
+
+logic::Scenario GameScreen::debugExportScenario() const {
+  logic::Scenario scenario;
+  scenario.name = "exported-board";
+  scenario.heroSlug = _game.player.heroSlug;
+  scenario.hasSeed = _hasRunSeed;
+  scenario.seed = _runSeed;
+  scenario.hasStartingItems = true;
+  scenario.level = _game.currentLevel;
+  scenario.boardMode = "scripted";
+  scenario.inChest = _game.inChest;
+  scenario.chestType = _game.chestType;
+  scenario.biome = _game.currentBiome;
+  scenario.playerHealth = _game.player.health.current;
+  scenario.playerShield = _game.player.shield.value;
+  scenario.playerGold = _game.player.gold.amount;
+  scenario.levelConfigOverrides = _activeConfig;
+  for (const auto& item : _game.player.inventory.items) {
+    scenario.startingItems.push_back(item.slug);
+  }
+  for (int row = 0; row < static_cast<int>(_game.board.size()); ++row) {
+    for (int col = 0; col < static_cast<int>(_game.board[row].size()); ++col) {
+      const CardSlot& slot = _game.board[row][col];
+      if (isEmptySlot(slot)) {
+        continue;
+      }
+      logic::ScenarioOp op;
+      op.op = "set";
+      op.row = row;
+      op.col = col;
+      op.card = slot.card;
+      scenario.operations.push_back(op);
+      if (slot.consumed) {
+        logic::ScenarioOp consume;
+        consume.op = "consume";
+        consume.row = row;
+        consume.col = col;
+        scenario.operations.push_back(consume);
+      }
+    }
+  }
+  return scenario;
+}
+#endif // CARDGAME_DEBUG_TOOLS
 
 } // namespace game

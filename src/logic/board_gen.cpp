@@ -39,12 +39,11 @@ static int pickCardValue(CardType type, const LevelConfig& config, std::mt19937&
     if (config.monsterValues.empty()) {
       return 0;
     }
-    std::uniform_int_distribution<int> dist(0, static_cast<int>(config.monsterValues.size()) - 1);
-    return config.monsterValues[dist(rng)];
+    uint32_t idx = boundedBelow(rng, static_cast<uint32_t>(config.monsterValues.size()));
+    return config.monsterValues[idx];
   }
   // Shield, Heal, Gold: random 1-9
-  std::uniform_int_distribution<int> dist(1, 9);
-  return dist(rng);
+  return boundedRange(rng, 1, 9);
 }
 
 GeneratedBoard generateBoard(
@@ -54,6 +53,9 @@ GeneratedBoard generateBoard(
   std::mt19937& rng
 ) {
   int totalRows = config.rows;
+  if (totalRows <= 0) {
+    return GeneratedBoard{};
+  }
 
   // Later levels re-use the current biome. Levels 1-3 supply it explicitly;
   // levels 4+ and chests fall back to the deepest matching biome so monsters
@@ -69,10 +71,8 @@ GeneratedBoard generateBoard(
   int chestCount = 1 + (level - 1) / 2;
   for (int i = 0; i < chestCount; ++i) {
     int chestRowMax = std::max(0, totalRows - 4);
-    std::uniform_int_distribution<int> rowDist(0, chestRowMax);
-    std::uniform_int_distribution<int> slotDist(0, 2);
-    int row = rowDist(rng);
-    int slot = slotDist(rng);
+    int row = boundedRange(rng, 0, chestRowMax);
+    int slot = boundedRange(rng, 0, 2);
     std::string slug = weightedPick<std::string>(
       {{std::string(Cards::Chest), 80}, {std::string(Cards::GoldenChest), 20}}, rng
     );
@@ -83,10 +83,8 @@ GeneratedBoard generateBoard(
   int itemCount = 1 + (level - 1) / 2;
   for (int i = 0; i < itemCount; ++i) {
     int itemRowMax = std::max(0, totalRows - 3);
-    std::uniform_int_distribution<int> rowDist(0, itemRowMax);
-    std::uniform_int_distribution<int> slotDist(0, 2);
-    int row = rowDist(rng);
-    int slot = slotDist(rng);
+    int row = boundedRange(rng, 0, itemRowMax);
+    int slot = boundedRange(rng, 0, 2);
     board[row][slot] = placedSlot(makeCard(CardType::Item, 0, Cards::Item));
   }
 
@@ -125,9 +123,11 @@ GeneratedBoard generateBoard(
     }
   }
 
-  // Step 5: Second-to-last row — BOSS monster in center slot
+  // Step 5: Second-to-last row — BOSS monster in center slot. Guarded to
+  // rows >= 3 so degenerate configs (rows 1-2 from scenario/sim overrides)
+  // can never index out of bounds or place a boss in the first row.
   int bossRow = totalRows - 2;
-  if (!config.monsterValues.empty()) {
+  if (!config.monsterValues.empty() && bossRow >= 1) {
     int bossValue = config.monsterValues.back();
     board[bossRow][1] = placedSlot(makeCard(CardType::Monster, bossValue, Cards::Boss));
   }
@@ -157,7 +157,7 @@ GeneratedBoard generateBoard(
     }
 
     // Shuffle and pick up to cardCount positions
-    std::shuffle(emptySlots.begin(), emptySlots.end(), rng);
+    shufflePortable(emptySlots, rng);
     int toPlace = std::min(cardCount, static_cast<int>(emptySlots.size()));
 
     for (int i = 0; i < toPlace; ++i) {

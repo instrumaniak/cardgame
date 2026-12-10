@@ -4,6 +4,7 @@
 #include "core/components.h"
 #include "core/types.h"
 
+#include <random>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,18 @@ struct GameState {
   int chestRowsRemaining;
   std::string chestType;
   std::vector<VisualEffect> effects;
+};
+
+// Full restorable run state (T039 snapshot core). Lives in core because both
+// screens/debug tooling and the headless simulator consume it; capture and
+// restore helpers live in logic/trace.h. The active LevelConfig fields are
+// set by GameScreen (the logic capture helper only knows state+rng) so
+// restoring never pairs a board with the wrong loot config.
+struct StateSnapshot {
+  GameState state;
+  std::mt19937 rng;
+  LevelConfig activeConfig{};
+  bool hasActiveConfig = false;
 };
 
 } // namespace game

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drop-the-volunteer.local/schemas/items.schema.json",
+  "title": "items.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "slug",
+      "name",
+      "sprite"
+    ],
+    "additionalProperties": true,
+    "properties": {
+      "slug": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "item",
+          "drop"
+        ]
+      },
+      "allow_multiple": {
+        "type": "boolean"
+      },
+      "sprite": {
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "sheet": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "w": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "h": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    }
+  },
+  "minItems": 1
+}

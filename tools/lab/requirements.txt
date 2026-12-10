@@ -1,0 +1,7 @@
+# Pinned offline validation/report dependencies (T039).
+# check-data/check-assets run on the standard library alone when jsonschema
+# is absent; install these for the canonical Draft 2020-12 schema gate.
+check-jsonschema==0.40.0
+jsonschema==4.26.0
+# Optional: report_sim.py --plot (unpinned upstream convenience only).
+# matplotlib

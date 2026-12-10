@@ -15,6 +15,12 @@
 namespace game::logic {
 
 CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
+  return playCard(gameState, row, col, rng, getLevelConfig(gameState.currentLevel));
+}
+
+CardEffect playCard(
+  GameState& gameState, int row, int col, std::mt19937& rng, const LevelConfig& activeConfig
+) {
   auto& player = gameState.player;
   auto& board = gameState.board;
 
@@ -94,12 +100,16 @@ CardEffect playCard(GameState& gameState, int row, int col, std::mt19937& rng) {
   }
 
   // Check for passive monster attack from the row below
-  effect.monsterAttacked = checkMonsterPlay(gameState, rng);
+  effect.monsterAttacked = checkMonsterPlay(gameState, rng, activeConfig);
 
   return effect;
 }
 
 bool checkMonsterPlay(GameState& gameState, std::mt19937& rng) {
+  return checkMonsterPlay(gameState, rng, getLevelConfig(gameState.currentLevel));
+}
+
+bool checkMonsterPlay(GameState& gameState, std::mt19937& rng, const LevelConfig& activeConfig) {
   auto& player = gameState.player;
   auto& board = gameState.board;
 
@@ -127,9 +137,9 @@ bool checkMonsterPlay(GameState& gameState, std::mt19937& rng) {
 
   gameState.status = GameStatus::MonsterAttack;
 
-  // Replace killed monster with loot
-  LevelConfig levelConfig = getLevelConfig(gameState.currentLevel);
-  Card loot = spawnLoot(levelConfig, player.inventory.items, rng);
+  // Replace killed monster with loot from the active config (registry /
+  // scenario / simulator override), never a re-derived level config.
+  Card loot = spawnLoot(activeConfig, player.inventory.items, rng);
   nextSlot.card = loot;
 
   nextTurn(gameState);

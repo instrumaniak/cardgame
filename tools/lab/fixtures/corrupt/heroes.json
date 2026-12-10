@@ -1,0 +1,90 @@
+[
+    {
+        "slug": "headless-knight",
+        "name": "Headless Knight",
+        "description": "A glorious fighter who fought one too many battles.",
+        "life_max": 15,
+        "shield": 0,
+        "cost": 0,
+        "locked": false,
+        "starting_items": ["map", "apple"],
+        "sprite": {"sheet": "cards", "x": 1216, "y": 828, "w": 111, "h": 180}
+    },
+    {
+        "slug": "thief",
+        "name": "Thief",
+        "description": "Fast and agile, steals gold from monsters.",
+        "life_max": 12,
+        "shield": 0,
+        "cost": 50,
+        "locked": false,
+        "starting_items": ["invisibility-cloak", "monster-eye"],
+        "sprite": {"sheet": "cards", "x": 358, "y": 1050, "w": 149, "h": 124}
+    },
+    {
+        "slug": "harpy",
+        "name": "Harpy",
+        "description": "Fast and deadly, but very fragile.",
+        "life_max": 15,
+        "shield": 0,
+        "cost": 100,
+        "locked": false,
+        "starting_items": ["ring-of-vitality"],
+        "sprite": {"sheet": "cards", "x": 1062, "y": 886, "w": 126, "h": 134}
+    },
+    {
+        "slug": "warrior",
+        "name": "Warrior",
+        "description": "A brave fighter with balanced stats.",
+        "life_max": 10,
+        "shield": 10,
+        "cost": 200,
+        "locked": false,
+        "starting_items": ["shiny-shield", "emerald"],
+        "sprite": {"sheet": "cards", "x": 405, "y": 668, "w": 188, "h": 157}
+    },
+    {
+        "slug": "dark-knight",
+        "name": "Dark Knight",
+        "description": "A powerful dark warrior.",
+        "life_max": 20,
+        "shield": 0,
+        "cost": 300,
+        "locked": true,
+        "starting_items": [],
+        "sprite": {"sheet": "cards", "x": 234, "y": 8, "w": 210, "h": 223}
+    },
+    {
+        "slug": "mage",
+        "name": "Mage",
+        "description": "A cunning mage with arcane power.",
+        "life_max": 10,
+        "shield": 0,
+        "cost": 250,
+        "locked": true,
+        "starting_items": [],
+        "sprite": {"sheet": "cards", "x": 1062, "y": 389, "w": 124, "h": 147}
+    },
+    {
+        "slug": "spirit",
+        "name": "Spirit",
+        "description": "An ethereal being of pure energy.",
+        "life_max": 8,
+        "shield": 0,
+        "cost": 400,
+        "locked": true,
+        "starting_items": [],
+        "sprite": {"sheet": "cards", "x": 1504, "y": 8, "w": 65, "h": 146}
+    },
+    {
+        "slug": "anubis",
+        "name": "Anubis",
+        "description": "Guardian of the underworld.",
+        "life_max": 18,
+        "shield": 0,
+        "cost": 350,
+        "locked": true,
+        "starting_items": [],
+        "sprite": {"sheet": "cards", "x": 1062, "y": 8, "w": 138, "h": 195}
+    }
+]

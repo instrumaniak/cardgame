@@ -5,8 +5,18 @@
 #include "core/paths.h"
 #include "core/resource.h"
 #include "core/screen.h"
+#include "debug/profile_zones.h"
 #include "input/input.h"
 #include "raylib.h"
+
+#ifdef CARDGAME_DEBUG_TOOLS
+#include "debug/debug_overlay.h"
+#include "logic/scenario.h"
+#include "screens/game_screen.h"
+
+#include <filesystem>
+#include <fstream>
+#endif
 
 #ifdef PLATFORM_ANDROID
 #include <android_native_app_glue.h>
@@ -85,7 +95,53 @@ int main(int /*argc*/, char* /*argv*/[]) {
   screens.init(res, layout);
   screens.switchTo(game::ScreenID::Home);
 
+#ifdef CARDGAME_DEBUG_TOOLS
+  // Cardgame Lab (desktop development builds only; never linked on Android).
+  game::debug::DebugOverlay lab;
+  {
+    // Watched paths resolve through assetPath() — the same mapping the
+    // loaders use — not literal CWD-relative strings. Directory contents
+    // are snapshotted once at startup: files created later need a restart
+    // (documented in docs/cardgame-lab.md).
+    std::vector<std::string> watched;
+    const char* dataFiles[] = {
+      "assets/data/cards.json",
+      "assets/data/items.json",
+      "assets/data/heroes.json",
+      "assets/data/levels.json",
+      "assets/data/biomes.json",
+    };
+    for (const char* f : dataFiles) {
+      watched.push_back(game::assetPath(f));
+    }
+    std::error_code ec;
+    for (const char* dir : {"assets/img", "assets/audio", "assets/fonts"}) {
+      std::string resolvedDir = game::assetPath(dir);
+      for (const auto& entry : std::filesystem::directory_iterator(resolvedDir, ec)) {
+        if (!entry.is_regular_file(ec)) {
+          continue;
+        }
+        std::string path = entry.path().string();
+        auto hasExt = [&path](const char* ext) {
+          size_t n = std::string(ext).size();
+          return path.size() >= n && path.compare(path.size() - n, n, ext) == 0;
+        };
+        if (hasExt(".png") || hasExt(".mp3") || hasExt(".ttf")) {
+          watched.push_back(path);
+        }
+      }
+    }
+    lab.initWatcher(watched);
+    lab.lastMessage = "lab ready (F3)";
+  }
+  auto* labGame = static_cast<game::GameScreen*>(screens.getScreen(game::ScreenID::Game));
+#endif
+
   while (!WindowShouldClose()) {
+    CARDGAME_ZONE("frame");
+#ifdef CARDGAME_DEBUG_TOOLS
+    lab.handleKeys();
+#endif
     float dt = GetFrameTime();
     if (dt > 0.05f) {
       dt = 0.05f;
@@ -134,12 +190,116 @@ int main(int /*argc*/, char* /*argv*/[]) {
 
     layout.compute(windowWidth, windowHeight);
 
-    screens.update(dt);
+#ifdef CARDGAME_DEBUG_TOOLS
+    // Frame-boundary lab actions, before gameplay update (never mid-draw).
+    {
+      bool captured = lab.wantsCaptureMouse(layout);
+      for (auto sid : {
+             game::ScreenID::Home, game::ScreenID::Game, game::ScreenID::Win, game::ScreenID::Lose
+           }) {
+        if (game::Screen* scr = screens.getScreen(sid)) {
+          scr->setInputCapturedByLab(captured);
+        }
+      }
+      if (labGame) {
+        labGame->setRevealHidden(lab.revealHidden);
+        labGame->setDebugInputCaptured(captured);
+        if (captured && labGame->debugAnimationInfo().dragging) {
+          labGame->debugResetTransientState(); // cancel an in-flight drag
+        }
+      }
+      std::vector<std::string> changed = lab.pollReloads(GetTime());
+      bool dataChanged = false;
+      int assetFailures = 0;
+      for (const auto& path : changed) {
+        if (path.size() >= 5 && path.compare(path.size() - 5, 5, ".json") == 0) {
+          dataChanged = true; // coalesced into one whole-set reload below
+        } else if (!res.reloadByPath(path)) {
+          ++assetFailures;
+        }
+      }
+      if (dataChanged) {
+        bool ok = labGame && labGame->debugReloadData();
+        lab.lastMessage =
+          ok ? "reloaded data (re-enriched)" : "data reload failed (last good kept)";
+      }
+      if (assetFailures > 0) {
+        lab.lastMessage =
+          "asset reload failures: " + std::to_string(assetFailures) + " (last good kept)";
+      }
+      if (lab.reloadRequested) {
+        lab.reloadRequested = false;
+        bool ok = labGame && labGame->debugReloadData();
+        int failures = 0;
+        for (const auto& key : res.textureKeys()) {
+          if (!res.reloadTexture(key)) {
+            ++failures;
+          }
+        }
+        for (const auto& key : res.soundKeys()) {
+          if (!res.reloadSound(key)) {
+            ++failures;
+          }
+        }
+        for (const auto& key : res.fontKeys()) {
+          if (!res.reloadFont(key)) {
+            ++failures;
+          }
+        }
+        lab.lastMessage =
+          ok ? ("manual reload ok (re-enriched), asset failures: " + std::to_string(failures))
+             : "data reload failed (last good kept)";
+      }
+      if (lab.dumpRequested) {
+        lab.dumpRequested = false;
+        if (labGame) {
+          std::error_code ec;
+          std::filesystem::create_directories("build/debug", ec);
+          std::ofstream out("build/debug/state.json");
+          if (!ec && out.is_open()) {
+            out << game::logic::scenarioToJson(labGame->debugExportScenario());
+            lab.lastMessage = "dumped build/debug/state.json";
+          } else {
+            lab.lastMessage = "dump failed";
+          }
+        }
+      }
+      if (lab.regenerateRequested) {
+        lab.regenerateRequested = false;
+        if (labGame && screens.currentId() == game::ScreenID::Game) {
+          labGame->debugRegenerate(42);
+          lab.lastMessage = "regenerated seed 42";
+        } else {
+          lab.lastMessage = "regenerate needs Game screen";
+        }
+      }
+    }
+#endif
+
+#ifdef CARDGAME_DEBUG_TOOLS
+    double labBusyStart = GetTime();
+#endif
+    {
+      CARDGAME_ZONE("update");
+      screens.update(dt);
+    }
 
     BeginTextureMode(layout.renderTexture);
     ClearBackground(BLACK);
-    screens.draw();
+    {
+      CARDGAME_ZONE("draw");
+      screens.draw();
+    }
+#ifdef CARDGAME_DEBUG_TOOLS
+    lab.draw(screens, screens.currentId() == game::ScreenID::Game ? labGame : nullptr, res, layout);
+#endif
     EndTextureMode();
+
+#ifdef CARDGAME_DEBUG_TOOLS
+    lab.recordBusy(static_cast<float>((GetTime() - labBusyStart) * 1000.0));
+    lab.processScreenshot(layout, screens.currentId());
+#endif
+    CARDGAME_FRAME_MARK();
 
     BeginDrawing();
     // Blend letterbox bars into the current screen's background (T040).

@@ -44,6 +44,20 @@ doctest 2.4.8 — Copyright (c) 2016-2023 Viktor Kirilov (MIT)
 Same MIT terms as above. Doctest is used only for unit tests and is not
 linked into shipped binaries.
 
+Tracy 0.15.0 — Copyright (c) 2017-2025 Bartosz Taudul and contributors (BSD-3-Clause)
+--------------------------------------------------------------------------------------
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the copyright notice, this
+list of conditions and the following disclaimer are reproduced in the
+documentation and/or other materials provided with the distribution.
+Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission. THIS SOFTWARE
+IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED. Full text ships with the
+pinned tarball fetched only under CARDGAME_TRACY=ON (desktop lab
+profiling client; never in shipping desktop/Android binaries).
+
 Android NDK runtime (libc++, native_app_glue)
 ----------------------------------------------
 Apache License 2.0 with LLVM exceptions (libc++) / Apache-2.0

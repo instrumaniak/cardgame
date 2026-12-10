@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drop-the-volunteer.local/schemas/levels.schema.json",
+  "title": "levels.json",
+  "description": "monster_values canonical form is an ordered int array (T039 ruling). The legacy object form remains schema-tolerated but is warned on by check-data and the C++ strict loader.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": [
+      "rows",
+      "monster_rate",
+      "shield_rate",
+      "heal_rate",
+      "gold_rate",
+      "item_rate",
+      "nb_cards_by_row",
+      "monster_values"
+    ],
+    "additionalProperties": true,
+    "properties": {
+      "rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "monster_rate": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "shield_rate": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "heal_rate": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "gold_rate": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "item_rate": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "nb_cards_by_row": {
+        "type": "object",
+        "propertyNames": {
+          "enum": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minProperties": 3
+      },
+      "monster_values": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 1
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -21,7 +21,8 @@ void drawBoard(
   float y,
   const std::vector<Card>& items,
   int hoveredCol,
-  bool hoverValid
+  bool hoverValid,
+  bool revealHidden
 ) {
   int nbRowsHidden = logic::getNbRowsHidden(items);
   int totalRows = static_cast<int>(board.size());
@@ -33,7 +34,7 @@ void drawBoard(
       continue;
     }
 
-    bool fogged = logic::rowFog(row, currentRow, nbRowsHidden);
+    bool fogged = logic::rowFog(row, currentRow, nbRowsHidden) && !revealHidden;
     bool isActive = (row == currentRow);
     // Web-style layout: current row is lowest, future rows stack above it.
     float rowY = y - static_cast<float>(row - currentRow) * static_cast<float>(BOARD_ROW_HEIGHT);

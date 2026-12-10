@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drop-the-volunteer.local/schemas/scenario.schema.json",
+  "title": "Cardgame Lab scenario",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "name": { "type": "string" },
+    "hero": { "type": "string" },
+    "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+    "seed": { "type": "integer", "minimum": 0 },
+    "starting_items": { "type": "array", "items": { "type": "string" } },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "health": { "type": "integer" },
+        "shield": { "type": "integer" },
+        "gold": { "type": "integer" }
+      }
+    },
+    "biome": { "type": "string" },
+    "chest_type": { "type": "string" },
+    "in_chest": { "type": "boolean" },
+    "board_mode": { "type": "string", "enum": ["generated", "generated-with-overrides", "scripted"] },
+    "level_config_overrides": { "type": "object" },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["op"],
+        "additionalProperties": true,
+        "properties": {
+          "op": { "type": "string", "enum": ["set", "clear", "consume", "replace", "addItem", "removeItem"] },
+          "row": { "type": "integer", "minimum": 0 },
+          "col": { "type": "integer", "minimum": 0 },
+          "item": { "type": "string" },
+          "card": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": true,
+            "properties": {
+              "type": { "type": "string", "enum": ["monster", "shield", "heal", "gold", "item", "drop", "place", "biome", "end"] },
+              "value": { "type": "integer" },
+              "slug": { "type": "string" },
+              "name": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

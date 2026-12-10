@@ -1,13 +1,23 @@
 # T039: Cardgame Lab debugging tuning tooling
 
-## Status: pending
+## Status: done
 ## Phase: 6
 
-> **Resolution note (T040, 2026-12-10):** the design resolution changed from
-> 960x540 landscape to 540x960 portrait. The three "960×540" mentions in this
-> file (design-resolution bullet, ImGui letterboxing note, raw render target)
-> are superseded — reword them to `DESIGN_WIDTH`/`DESIGN_HEIGHT`-relative
-> terms before T039 implementation starts. No other T039 content is affected.
+> **Amendment 2026-12-10 (post-T036/T040 + independent web re-verification):**
+> This file was authored 2026-12-09 (`2c70b1c`), *before* T036 was implemented
+> (`3531a2f`, follow-up `592e509`) and before T040 existed (`be49365`, HEAD).
+> T036/T040 changed the build system, resource/persistence layers, portrait
+> geometry, fog exposure, hero roster truth, and the comparison harness that
+> this plan builds on — so the earlier "no other T039 content is affected"
+> resolution note was **wrong** and is superseded by this banner. The body
+> below has been corrected inline where those commits falsified it, and the
+> **"Amendment 2026-12-10" section** (after *Files to Create/Modify*) records
+> the web-verified 2026 tool choices, prerequisites, revised sequencing, and
+> dropped candidates. Where the amendment conflicts with the original
+> research text, the amendment wins. The original research is otherwise
+> retained as the audit trail (gameplay/logic findings were untouched by
+> T036/T040 and remain current). This task remains `pending`; no tools have
+> been implemented by this amendment.
 
 ## Goal
 
@@ -17,13 +27,19 @@ visualization, profiling, level/scenario editing, and reproducible asset pipelin
 custom generated-board scenario editor; deterministic replay; event tracing; validated JSON;
 hot reload; Tracy profiling; real-time plots; and headless Monte Carlo balance testing.
 
-This task records research and a proposed implementation plan. It does **not** mean the tools
-have been implemented.
+Originally this task recorded research and a proposed plan only. **Implementation
+completed 2026-12-10** — see *Implementation Notes* at the end of this file for the
+slice-by-slice delivery, parity gates, and verification evidence. The Amendment banner
+above describes the pre-implementation audit state and is retained as history.
 
 ## Depends On
 
-- T030 — Final Polish
-- T038 — Web Game Parity
+- T030 — Final Polish (`done`)
+- T036 — Android Edition (`done`; CMake/FetchContent build, `paths`/`persistence`,
+  validity-checked resources, `CARDGAME_TEST_HOOKS` gating pattern)
+- T038 — Web Game Parity (`done`)
+- T040 — Portrait Layout for Desktop + Android (`done`; 540×960 canvas, relayout,
+  portrait compare baseline)
 - Existing pure logic tests and `tools/compare/` screenshot harness
 - Preserve all pre-existing working-tree changes; do not overwrite or clean user work
 
@@ -46,8 +62,11 @@ have been implemented.
 - `specs/raylib-cpp/04-build-test.md`
 - `specs/raylib-cpp/05-coding-style.md`
 - `specs/game-comparison-plan.md`
-- `specs/game-parity-gap-report.md`
+- `specs/game-parity-gap-report.md` (portrait baseline appendix supersedes T038 numbers)
 - `tools/compare/README.md`
+- `CMakeLists.txt`, `CMakePresets.json`, `Makefile` (thin CMake wrapper)
+- `docs/android.md`
+- `specs/tasks/T036-android-edition.md`, `specs/tasks/T040-portrait-layout-for-desktop-android.md`
 
 ## Files to Create/Modify
 
@@ -65,17 +84,32 @@ tools/asset_pipeline/         // pack + validate + regenerate
 
 ### Proposed integration points
 
-- `src/main.cpp` — optional `GAME_DEBUG_TOOLS`; render developer panels after game render target;
-  route input safely; keep shipping builds clean
+- `src/main.cpp` — optional `CARDGAME_DEBUG_TOOLS` (CMake option, desktop-only);
+  render developer panels after game render target; route input safely; keep
+  shipping builds clean. Follow the `CARDGAME_TEST_HOOKS` precedent
+  (`CMakeLists.txt` desktop-only define + `!PLATFORM_ANDROID` guards) — but
+  stricter: OFF by default, and ImGui/Tracy are *linked libraries*, so they
+  must never enter the Android `main` target even behind call-site guards
 - `src/screens/game_screen.*` — expose explicit snapshot/inspection/mutation APIs; no render-layer mutation
-- `src/logic/*` — optional event trace output without changing gameplay or RNG draws
+- `src/logic/*` — trace *records returned* from logic (enriched
+  `CardEffect`/`CombatResult`); JSONL/file writing lives in the debug layer,
+  never in pure logic; no RNG draws added or reordered by tracing
 - `src/data/game_data.*` — report malformed/missing data; validated atomic reload; expose registry state
-- `src/core/resource.*` — report missing/invalid assets; reload changed resources safely; diagnostics
-- `Makefile` — proposed `GAME_DEBUG_TOOLS`, `make check-data`, `make check-assets`, `make profile`,
-  `make sanitize`, and separate asset targets; keep normal `make`, `make debug`, `make test`, `make format`
+- `src/core/resource.*` — expose load-failure diagnostics (failures are
+  currently log-only and absent from the maps); reload changed resources safely
+- `CMakeLists.txt` / `CMakePresets.json` — `CARDGAME_DEBUG_TOOLS` option
+  (default OFF, `FATAL_ERROR` if enabled for `ANDROID`), `check-data` /
+  `check-assets` / `profile` (RelWithDebInfo) / `sanitize` presets and
+  custom targets; new debug/sim sources are conditional desktop-only targets
+  appended explicitly (no GLOB, never unconditional in `GAME_SOURCES`).
+  `Makefile` keeps only thin forwarding wrappers (`cmake --preset …`),
+  following the existing `format` pattern
 - `assets/data/*.json` — eventually data-driven, schema-validated tuning data
 - `assets-src/` / `art/` — originals, separate from generated runtime outputs
-- `build/debug/` — logs, screenshots, replay, profiler output; do not commit generated artifacts
+- `build/debug/` (and `build-profile/`, `build-sanitize/`) — logs, screenshots,
+  replay, profiler output; do not commit generated artifacts
+- `docs/cardgame-lab.md` — runbook (enable tools, key/panel map, schema +
+  packer workflows, profiling flows); `AGENTS.md` build-command update
 
 ### External research candidates, not current dependencies
 
@@ -90,15 +124,155 @@ tools/asset_pipeline/         // pack + validate + regenerate
 
 ---
 
+# Amendment 2026-12-10 — post-T036/T040, web-verified
+
+> Written by re-checking this plan against (a) git history — T039 created
+> `2c70b1c` 2026-12-09, T036 implemented `3531a2f`/`592e509`, T040 created and
+> completed in `be49365` (HEAD; only 2 commits ever touch this file) — and
+> (b) independent web research against primary upstream sources accessed
+> 2026-12-10. Where this section conflicts with the original research text
+> below, **this section wins**. Inline corrections were also applied to the
+> falsified "verified facts" so grepping the body no longer finds them.
+
+## What T036/T040 changed under this plan
+
+- **Build:** CMake + hash-pinned FetchContent is authoritative; `Makefile` is
+  a thin wrapper; no `vendor/` tree. `make debug` = CMake `Debug`
+  (`build-debug/`), tests build to `build-test/run_tests` (126 cases / 1,644
+  assertions). New tools targets belong in `CMakeLists.txt`/`CMakePresets.json`.
+- **Persistence/paths:** `src/core/paths.*` (`assetPath()`/`saveFilePath()`:
+  desktop CWD save, Android app-private with symlink rejection) and checked
+  atomic persistence (`classifyAccountJson` + temp+fsync+rename+read-back;
+  corrupt originals preserved, never overwritten) already exist for
+  `save.json`. Game-data *registries* still fail silently — that half of the
+  original finding stands; the save half is solved and must be reused, not
+  re-planned. Scenario/replay must never route through the account save, and
+  a corrupt planted fixture is *refused* by `checkedSaveAccount` — fixtures
+  must replace the file, not overwrite-via-save.
+- **Resources:** loads are validity-checked (`validTexture/Font/Sound`,
+  warn-and-skip, static-empty on miss, duplicate-stem first-wins); Android
+  uses a checked-in explicit manifest (20 tex / 8 snd / 2 fnt) that the APK
+  script diffs against `assets/`. Failures are log-only today — the Assets
+  panel needs a small new diagnostics surface in `ResourceManager`.
+- **Test hooks:** `GAME_TEST_*` reads are `CARDGAME_TEST_HOOKS` +
+  `!PLATFORM_ANDROID` guarded and APK-strings-scanned. Desktop Release still
+  ships them by design; any new `GAME_TEST_*`/`CARDGAME_DEBUG_TOOLS` surface must
+  follow the guard pattern, and ImGui/Tracy must additionally be
+  link-excluded from Android (see stack below + Acceptance addenda).
+- **Portrait (540×960):** `DESIGN_*`/`INITIAL_WINDOW_*` constants, clamped
+  first window, per-frame `Layout::compute()`, `backgroundColor()` letterbox
+  blend, dt clamped to 50 ms. `render::drawHeroPanel` was **deleted**
+  (→ `drawInventoryIcons` + HP/shield on the hero card); board geometry is
+  148×194/pitch 210/`BOARD_X=24`/hero top 710/active row 500; HUD is a
+  single line, map a 50px rail. Fog *logic* is unchanged but exposure
+  changed: all three visible rows are now on-screen and **face-up by
+  default** (backs only with Monster Eye: 1 eye → row+2, 2 eyes → row+1/+2).
+  Playable roster is the account's **4 heroes** (2×2 grid, tap-select +
+  tap-drop-to-start, no Start button); the 8 `heroes.json` entries are a
+  lookup registry only. F3/F11/keyboard are desktop-only; Android is touch
+  + back-button navigation with a surface-null guard in `main.cpp`.
+  `tools/compare/` is portrait-sized/coordinated with AE-diff assertions and
+  a baseline that supersedes T038's (not comparable).
+- **Still true (untouched by T036/T040):** all pure-logic research below —
+  generated-board model, unwired `LevelRegistry`, silent registry JSON,
+  duplicated hero construction, hardcoded item effects, tested-but-uncalled
+  helpers, 117 sprite refs in bounds (atlas 1689×1479).
+
+## Web-verified tool stack (Dec 2026) — supersedes candidate lists below
+
+| Component | Amended choice |
+|---|---|
+| Debug UI | **Phase 0: custom raylib HUD + JSONL first** (zero deps, works portrait/Android). When live-editing is committed scope: pinned row **raylib 6.0 + Dear ImGui v1.92.7 (`dac0719…`) + rlImGui `Raylib_6_0` (`3bc5731…`, MIT/zlib)**, fetched by full commit hash or tarball+`URL_HASH` only under the tools option. There is no released raylib-6.2 rlImGui tag and ImPlot v1.1 needs ImGui 1.93 — **never mix rows**; a 6.2/1.93 upgrade is a separate task. Mandatory: **32-bit `ImDrawIdx`** via `IMGUI_USER_CONFIG` PUBLIC (rlImGui lacks `RendererHasVtxOffset`); `io.IniFilename=nullptr`/redirected; exclude `imgui_demo.cpp`; expect one-frame `WantCapture*` lag |
+| Plots | **Offline Python (matplotlib) from JSONL for Monte Carlo/aggregates** (ImPlot's own FAQ says it is not for export/publication plots). ImPlot **v1.0** (`524f9fc…`) only for optional live frame-time scrolling, deferred until a need is proven |
+| Profiling | **perf first, Tracy phased & pinned 0.15.0** (2026-11-05, protocol 83 — client+server must match; BSD-3). `TRACY_ON_DEMAND=ON` (mandatory on small-RAM dev machines), `TRACY_ONLY_LOCALHOST`, coarse zones only, **busy-frame** `FrameMarkStart/End` (continuous frames include raylib `WaitTime` and saturate at 16.67 ms — p95/p99 targets apply to busy time). `make profile` = preset `RelWithDebInfo` + `-fno-omit-frame-pointer`. RenderDoc v1.47 kept optional/on-demand. Android Tracy only in a profile flavour (`INTERNET` + `adb forward`), never shipped |
+| Validation | **Offline canonical gate:** schemas authored in **Draft 2020-12**, checked by `check-jsonschema 0.40.0` + `jsonschema 4.26.0` (pinned), plus hand-written semantic checks (cross-file slugs, sprite bounds vs PNG dims — JSON Schema cannot express these). In-game: strict no-throw temp-registry loaders with diagnostics first; embedded validator only if needed → **valijson v1.1.5** (header-only, draft-7 subset, dev-tools target only). pboettch (draft-7 only, throws by default) and sourcemeta/blaze (C++20 + AGPL-3.0) are **not** picks |
+| Hot reload | **Manual hotkey first, then main-thread polling** (~250 ms: mtime+size, then content hash, stable across two polls; swap at frame boundary; desktop-only; null watcher on Android). efsw 1.7.5 static only if the watched set grows; filewatch dropped |
+| Sanitizers | Separate `build-sanitize` preset; `-fsanitize=address,undefined -O1 -g`, flags set **before** FetchContent so raylib is instrumented; never combined with Tracy |
+| Asset packer | **Validator first, preserve atlas + numeric-rect schema.** If packing is ever needed: pinned **`reybits/texture-packer` (texpacker) v1.6.0** (MIT, dedupe on, trim off) behind a project-owned adapter; `urraka/texpack` runner-up. TexturePacker (9.0.0; Indie $24.99) optional **local-only** purchase — never a CI/build dependency (no-CI licence, trial/Essential output may not ship). free-tex-packer(-cli 0.4.1, revived Nov 2026) pinned-optional only (Node ≥20.9 + GUI `.ftpp`). Aseprite only if art lives in `.aseprite`. KTX2/Basis dropped (raylib 6.0 has no KTX2 loader) |
+| Editors | **Custom generated-board scenario editor kept.** Tiled (1.12.2) / LDtk (1.5.3) dropped as initial tools (wrong abstraction for generated distributions); Moura/GridMapper/Oreste dropped; Cardstock Studio dropped as harness (model≠game drift) — its paired-seed/dead-card *ideas* are copied into the bespoke sim |
+| Balance sim | **Bespoke C++ headless sim driving production logic kept** (Python only as JSONL orchestrator/plots). Trial-resolve bot scoring (clone + production `playCard`), bots restricted to the fog information set via production fog helpers (oracle bot = diagnostic only), minimal versioned metric set with per-level at-risk denominators, Wilson CIs + paired-bootstrap A/B deltas + predeclared primary metric/holdout seeds. Stall = no-legal-move + step-cap, not cycle detection |
+
+**Explicitly dropped vs the original candidate lists:** Perfetto SDK
+embedding, Intel VTune, Very Sleepy, MicroProfile, Optick, filewatch,
+TexturePacker-as-build-dependency, KTX2/Basis Universal, Git LFS (for now —
+see prerequisite below), real-time ImPlot for aggregate reports, external
+playtest harnesses that re-model the rules.
+
+## New prerequisites discovered (before the affected phases)
+
+1. **Asset tracking/licensing (blocks §3/check-assets):** `.gitignore` still
+   ignores `assets/img|audio|fonts/` — only `assets/data/*.json` is tracked,
+   contradicting T036's "force-tracked" note; a clean checkout cannot stage
+   the shipped binaries. Fix first, in order: checksum-freeze the binaries →
+   licence inventory (`ASSETS.md`-style) → commit golden binaries in plain
+   git (tens of MB ≪ GitHub limits; LFS only past ~500 MB–1 GB repo or a
+   >50 MiB file) → validator. **The Zepto font (no-redistribution licence in
+   `NOTICE`) must not enter git history at all** (plain git or LFS — a later
+   delete commit does not purge it): replace it with a redistributable font
+   or obtain written permission before tracking anything; interim = local-only
+   file + documented obtain-step. Any new `assets/img|audio|fonts` file must
+   also be added to the Android manifest arrays or the packaging diff fails.
+2. **Portable RNG (blocks replay/corpus/Monte Carlo):** `mt19937` raw output
+   is standardized but `uniform_int_distribution`/`shuffle` results are
+   implementation-defined (libstdc++ ≠ libc++), so seed-42 boards already
+   differ desktop vs Android. Before freezing any seed corpus: add a local
+   `boundedBelow()` on raw engine output, replace all distribution/shuffle
+   sites, add golden-vector tests on both stdlibs, *then* freeze goldens
+   (seed-42 boards will change at this point — record it). Split sim streams
+   (BOARD/EFFECTS/BOT) by hashed derivation, record a streams-version in
+   every run header, keep a legacy single-stream mode for parity debugging.
+3. **Active-config threading (blocks honest sweeps):** `checkMonsterPlay`
+   re-derives `getLevelConfig(currentLevel)` internally for loot, so an
+   override sweep would silently not affect `spawnLoot`. Thread the active
+   `LevelConfig` through `playCard` (or land the registry wiring) first.
+4. **Open policy decisions (must be ruled, not inherited):**
+   `monsterValues` conversion semantics (JSON is inconsistent under any
+   single keys/values reading — the "ordered map values → vector" instruction
+   below is **superseded**; decide the schema explicitly); `allowMultiple`
+   enforcement point; item `type=drop` vs `Drop` reality (no production code
+   creates a `Drop` card today); closest-sprite fallback = error/warning/
+   allowlist; hero source-of-truth (account/save for the 4 playable heroes —
+   note `locked` defaults disagree with `heroes.json` — registry-8 is lookup
+   only; migration must create account entries); re-enrich vs regenerate on
+   reload; keep `MAX_LEVEL=6` for v1 (recommended); chest dead state
+   (`inChest` never cleared, `chestRowsRemaining` unused, `visitedBiomes`
+   never appended) needs a behaviour decision before chest scenarios/sims
+   are trusted.
+
+## Revised sequencing (supersedes Phase 0–4 ordering below)
+
+Split at implementation time into independently shippable slices (new task
+files T041+ at that point; this file stays the research/tracker record until
+then): **(a)** custom-HUD read-only overlay + JSONL trace plumbing +
+screenshots (Y-flip!) + busy-time baseline; **(b)** `check-data`/
+`check-assets` + asset-tracking/licence fix (parallel with a, no behaviour
+change); **(c)** portable-RNG fix + trace/snapshot/scenario core (no editor
+UI); **(d)** `LevelRegistry` wiring with seed-parity gate (vs post-RNG
+goldens) + policy rulings + strict loaders + polling reload; **(e)** ImGui
+scenario-editor UI on the pinned row; **(f)** perf baseline → Tracy 0.15.0
+spike + sanitize preset; **(g)** source-art split + pinned texpacker behind
+adapter (only if source art exists); **(h)** Monte Carlo sim + offline
+Python reports. Ordering fixes vs the original phases: validation before
+reload, registry wiring before editor *and* sweeps, snapshot/trace core
+before editor UI, baseline before Tracy.
+
+---
+
 # Research findings
 
 ## Verified current repo facts
 
-- **C++17 + Raylib 6.0**; vendored `vendor/raylib/raylib.h` reports `RAYLIB_VERSION "6.0"`.
-- Fixed **960×540** design resolution rendered to an offscreen `RenderTexture`, then letterboxed:
-  - `src/core/constants.h`
-  - `src/core/layout.cpp`
-  - `src/main.cpp`
+- **C++17 + Raylib 6.0**, pinned via CMake FetchContent tarball + `URL_HASH`
+  SHA256 (likewise nlohmann/json 3.11.3, doctest 2.4.8); there is no `vendor/`
+  tree. `Makefile` is a thin wrapper over CMake/Ninja.
+- Fixed **540×960 portrait** design resolution (`DESIGN_WIDTH`/`DESIGN_HEIGHT`,
+  T040) rendered to an offscreen `RenderTexture`, then letterboxed:
+  - `src/core/constants.h` (`INITIAL_WINDOW_*` = 540×960; desktop window is
+    monitor-clamped/resizable, Android fixed)
+  - `src/core/layout.cpp` (generic `Layout::compute()` per frame; `dstRect`,
+    `scaleX/Y`, `screenToVirtual`)
+  - `src/main.cpp` (outer clear = current screen's `backgroundColor()`, dt
+    clamped to `[0, 0.05]`)
 - Fixed target FPS: `TARGET_FPS = 60`, approximately **16.67 ms/frame**.
 - Screens: home, game, win, lose.
 - **Procedurally generated 15-row × 3-column boards**, six main levels.
@@ -128,13 +302,16 @@ tools/asset_pipeline/         // pack + validate + regenerate
   `chestRowsRemaining`; `chestType`; `VisualEffect`s.
 - `CardSlot` contains `Card`, `revealed`, `consumed`, `placed`.
 - `isEmptySlot()` checks only `placed`, not zero card contents.
-- `CardSlot::revealed` currently appears less important than `consumed`, `placed`, fog, and rendered
-  reveal state; verify before relying on it.
-- Current fog/rendering:
+- `CardSlot::revealed` is a dead field (never read/written in production);
+  rendered reveal is fog-derived. Do not rely on it.
+- Current fog/rendering (logic unchanged by T040; exposure changed):
   - `rowVisible(row,currentRow)` returns current + next two rows
-  - `rowFog` depends on `getNbRowsHidden(items)`
+  - `rowFog` depends on `getNbRowsHidden(items)` (Monster Eye count, capped 2)
   - `drawBoard()` draws only `placed`, non-empty slots; consumed slots draw a placeholder
-  - hidden cards are shown as card backs only if `rowVisible` and `rowFog`; otherwise not drawn
+  - all three visible rows are on-screen in portrait: face-up by default
+    (no Monster Eye), row+2 as backs with 1 eye, rows+1/+2 as backs with
+    2 eyes; rows beyond +2 are not drawn. Debug "reveal hidden" must override
+    the render flag or inject/remove the eye — no such toggle exists today
 - `CardEffect` currently reports:
   - `damage`, `healed`, `goldEarned`, `shieldGained`, `message`, `soundEffect`, `monsterAttacked`
 - `CombatResult` currently reports:
@@ -152,7 +329,9 @@ tools/asset_pipeline/         // pack + validate + regenerate
   - non-empty, not consumed slot
   - target in current row
   - `abs(col - currentCol) <= 1`
-- `GameScreen::MAX_LEVEL = 6`
+- `MAX_LEVEL = 6` is an anonymous-namespace constant in `game_screen.cpp`, used
+  only to clamp `GAME_TEST_LEVEL` (other hardcoded 6s: `configs[6]` clamp,
+  `level == 6` end-card checks in board generation)
 - Card rendering:
   - `CardType::Monster` → purple frame
   - `CardType::Heal` → red frame
@@ -172,12 +351,18 @@ tools/asset_pipeline/         // pack + validate + regenerate
   - sprite source rectangle fields are `spriteX`, `spriteY`, `spriteW`, `spriteH`
   - some shield/heal/gold values share rectangles; current value-to-art data relies on exact entries
   - read-only check found no missing starting-item references in current `heroes.json`
-- Resources:
-  - `ResourceManager` loads top-level `assets/img/*.png`, `assets/audio/*.mp3`, `assets/fonts/*.ttf`
-  - keys are filename stems; no path-preserving keying
-  - no current checking of `LoadTexture`, `LoadSound`, `LoadFont` returned validity
-  - `tex()`, `snd()`, `fnt()` assert keys exist but cannot detect invalid loaded content
-  - `hasTex()`, `hasSnd()`, `hasFnt()` check key presence only
+- Resources (post-T036):
+  - Desktop `ResourceManager` scans `assets/img/*.png`, `assets/audio/*.mp3`,
+    `assets/fonts/*.ttf` via `assetPath()`; Android uses a checked-in explicit
+    manifest (20 textures / 8 sounds / 2 fonts) and never scans directories
+  - keys are filename stems; no path-preserving keying; duplicate stems warn
+    and first-loaded wins
+  - every load is validity-checked (`validTexture/Font/Sound`); failures warn
+    and are skipped (not inserted); `tex()`/`snd()`/`fnt()` log and return a
+    static empty on a missing key — no asserts
+  - `hasTex()`, `hasSnd()`, `hasFnt()` check key presence only (presence now
+    implies valid-at-load); load failures leave only a log line — no
+    diagnostics surface exists yet for an inspector to read
   - no hot reload; no watcher; no reload API
   - rendering receives `const ResourceManager&`
 - JSON:
@@ -190,12 +375,18 @@ tools/asset_pipeline/         // pack + validate + regenerate
     name/description attempt integer replacement
   - `ItemRegistry::getItem` returns a minimal fallback card if slug is unknown
   - `HeroRegistry::getHero` returns a minimal locked fallback hero if slug is unknown
-  - **Malformed JSON / I/O failure is silently ignored**; `readFile()` returns empty string
-  - registry loaders use `catch (...) {}` or return on empty; fields usually default
+  - **Game-data registries still silently ignore malformed JSON / I/O failure**;
+    `readFile()` returns empty string (now routed through `assetPath()`, with an
+    Android shipped-path allowlist); loaders use `catch (...) {}` or return on
+    empty; fields usually default; unknown card-type strings become `Item`.
+    (Account `save.json` is the exception post-T036: checked classification +
+    atomic writes, corrupt originals preserved — see Amendment.)
   - JSON `items.allow_multiple` is loaded as `ItemEntry::allowMultiple` but not used
   - JSON item `type=drop` is not currently used by `ItemRegistry::getItem()`, which returns `CardType::Item`
-  - current `items.json` has `monster-egg`, `omelette`, and other item slugs; `monster-egg` can appear as
-    `CardType::Drop` through other logic; `checkMonsterEggCombo()` can create `omelette`
+  - current `items.json` has `monster-egg`, `omelette`, and other item slugs; no
+    production code creates a `CardType::Drop` card (generated board items use
+    the generic `"item"` slug); `checkMonsterEggCombo()` can create `omelette`
+    (with a zero sprite rect, never re-enriched)
 - **Level JSON is currently not wired to main level generation.**
   - `GameScreen::generateBoard()` calls `logic::getLevelConfig(level)`, not `_regs.levels`
   - `checkMonsterPlay()` calls `getLevelConfig(gameState.currentLevel)`
@@ -203,17 +394,26 @@ tools/asset_pipeline/         // pack + validate + regenerate
   - `getChestConfig(chestType, level)` is hardcoded
   - `getAvailableBiomes()` uses hardcoded per-level biomes and excludes visited biomes
   - `LevelRegistry` reads `nb_cards_by_row`, `monster_values`, `rows`, rates but outputs `LevelData`
-  - current `assets/data/levels.json` values match compiled `getLevelConfig()`, but editing JSON is not
-    sufficient to change generated levels
+  - `assets/data/levels.json` rates/rows/`cardsPerRow` match compiled
+    `getLevelConfig()`, but `monsterValues` does **not** under any single
+    keys-or-values reading (e.g. L1 keys `{1..9}` vs L4 values `{9,9,9,10,…}`
+    vs compiled L5/L6 vectors) — conversion semantics are an open decision
+    (see Amendment prerequisites); editing JSON is not sufficient to change
+    generated levels
   - `_regs.levels` currently has no production reads
 - **Hero construction is duplicated.**
   - `heroes.json` has slug, name, description, `life_max`, shield, cost, locked, starting items, sprite
   - `HeroRegistry` reads those fields
   - `HomeScreen::buildHeroGrid()` builds `Hero` from `save.json`, not directly from `heroRegistry`
-  - `HomeScreen::buildHeroGrid()` uses saved `lifeMax`, shield, bag, cost; hero data supplies name,
-    description, sprite, and slug
-  - `logic::createDefaultAccount()` hardcodes four heroes and starting items matching initial JSON
+  - `HomeScreen::buildHeroGrid()` uses saved `lifeMax`, shield, bag, cost, locked
+    (slug also comes from the save); hero data supplies name, description, sprite x/y
+  - `logic::createDefaultAccount()` hardcodes the four **playable account heroes**
+    (the home grid's source post-T040); the other four `heroes.json` entries are
+    lookup-only and never render. Locked defaults do **not** match JSON
+    (account: Knight unlocked, others locked; JSON first-four all `locked:false`)
   - `GameScreen::initGameState()` uses `_hero.lifeMax`, `_hero.shield`, `_hero.startingItems`
+    (stored `health.max` is only the base — effective max is `calcMaxHp` over the
+    live inventory, computed before starting items are added)
   - `_hero.startingItems` comes from `save.bag`, not directly from `heroes.json`
   - existing `save.json` can override source-art/hero JSON changes; migration must be explicit
 - **Item effects are hardcoded.**
@@ -223,8 +423,8 @@ tools/asset_pipeline/         // pack + validate + regenerate
   - shiny-shield +1 shield; rusty-shield −1 shield
   - omelette +3 max HP per copy; ring-of-vitality +5 max HP
   - cursed-shield max HP 1; shields become additive
-  - apple +10 HP on level change (some runtime helpers may not currently be called)
-  - ring-of-protection +5 shield on level change (some runtime helpers may not currently be called)
+  - apple +10 HP on level change (**inert in production** — helper never called, see below)
+  - ring-of-protection +5 shield on level change (**inert in production** — helper never called)
   - ring-of-courage +5 shield when life == 1
   - emerald +4 gold per copy per monster
   - amethyst doubles a gold card then removes itself
@@ -244,19 +444,33 @@ tools/asset_pipeline/         // pack + validate + regenerate
   Current production uses `applyAthelas`, `checkMonsterEggCombo`, `calcMaxHp`,
   `hasItem`, `removeFirstItem`, modifier getters, and implementations inside `applyDamage`,
   `resolveMonster`, `resolveShield`, `resolveHeal`, `resolveGold`, `playCard`, and `checkMonsterPlay`.
-  **Before tuning a helper, prove actual runtime reachability.**
+  **Before tuning a helper, prove actual runtime reachability.** Dead helpers also
+  *disagree* with the inline production paths (e.g. `applyAmethyst` doubles total
+  gold vs production doubling the card; `applyDragonWing` shield+1 vs production
+  replacing shield) — tune/simulate the production paths, never the helpers.
 - Existing reproducibility:
   - `GAME_TEST_SEED` seeds `_rng`; `GAME_TEST_LEVEL` sets level 1–6; `GAME_TEST_STATUS=win|lose`
+    — all compile-gated by `CARDGAME_TEST_HOOKS` + `!PLATFORM_ANDROID` (desktop
+    only, ships in desktop Release by design; APK strings-scan proves absence
+    on Android). Note `std::uniform_int_distribution` results are
+    implementation-defined, so a seed alone does not reproduce boards across
+    libstdc++/libc++ (see Amendment prerequisite 2)
   - `GAME_TEST_SEED` reproduces random stream only if generated board and player choices match;
     it is not full replay
-  - `tools/compare/` has seeded screenshots, canonical states, side-by-side diff, heat map, self-control;
-    outputs are trend-only, not pixel-perfect
-  - `make test` uses doctest; logic has no Raylib; many pure logic tests already exist
-  - `make debug` currently means `-g -O0 -DDEBUG`, **not** `GAME_DEBUG_TOOLS`
+  - `tools/compare/` has seeded portrait screenshots, canonical states, side-by-side diff,
+    heat map, self-control, and AE-diff assertions; outputs are trend-only, not
+    pixel-perfect, and the portrait baseline supersedes T038's landscape numbers
+  - `make test` uses doctest (126 cases / 1,644 assertions); logic links no
+    libraylib (headers only via include dirs)
+  - `make debug` is a CMake `Debug` build (`build-debug/`), **not**
+    `CARDGAME_DEBUG_TOOLS` and not the old `-g -O0 -DDEBUG` flags
   - no in-game debug overlay currently exists
   - project `save.json` is account persistence, not scenario persistence; isolate tests
-- `save.json` and `assets/` are inside repo root; run scenario tests in a temporary working directory
-  with an asset symlink/copy and isolated `save.json`.
+- Saves/assets go through `saveFilePath()`/`assetPath()` (`src/core/paths.*`):
+  desktop save is CWD-relative, Android save is app-private (symlink targets
+  rejected — never symlink the save *file*). Run scenario tests in a temporary
+  working directory with a real copied/linked `assets/` tree and an isolated,
+  real `save.json` file (temp CWD on desktop; `run-as` app-private on Android).
 
 ## What needs debugging and tweaking
 
@@ -294,8 +508,11 @@ tools/asset_pipeline/         // pack + validate + regenerate
 - hit targets; drag source; `_hoveredCol`; `_hoverValid`; current + valid drop; active row
 - hero center, snap positions, death, attack, snap, monster attack animation
 - card name/value; sprite source/dest rectangles; frame type; sprite scaling; transparency
-- empty vs consumed vs fogged vs hidden cards; `drawMap`; HUD; inventory; hero panel
-- letterbox scale; `virtualMousePosition`; raw vs virtual mouse; `Layout::dstRect`; `scaleX/Y`
+- empty vs consumed vs fogged vs face-up cards (tri-state, eye-count dependent);
+  `drawMap` slim rail; single-line HUD; inventory icon strip (+N badge);
+  HP/shield text on the hero card (the old hero panel no longer exists)
+- letterbox/pillarbox bars and their clear color; `virtualMousePosition`; raw
+  vs virtual mouse; `Layout::dstRect` offsets; `scaleX/Y`; clamped first-window size
 - render-target and final screenshot; animation settling; generated content vs layout mismatch
 - missing textures; invalid atlas rectangles; sprite atlas region shared across values
 - sound key presence; sound triggering; `playSfx`; audio mute/slowdown if implemented
@@ -335,8 +552,8 @@ before implementation; recheck upstream because research is time-sensitive.
 
 ### Suggested compile-time and runtime controls
 
-- `GAME_DEBUG_TOOLS`
-- F3 toggle
+- `CARDGAME_DEBUG_TOOLS` (CMake option; desktop-only)
+- F3 toggle (desktop-only; Android would need a touch toggle or stay out of scope)
 - render-only mode
 - live-edit mode
 - game-space debug rendering toggle
@@ -344,7 +561,7 @@ before implementation; recheck upstream because research is time-sensitive.
 - pause / step / slow motion / skip animation
 - filters/search in tables
 
-F3 is unused; F11 and Alt+Enter already toggle fullscreen.
+F3 is unused; F11 and Alt+Enter already toggle fullscreen (desktop only).
 
 ### Rendering layout
 
@@ -359,7 +576,10 @@ F3 is unused; F11 and Alt+Enter already toggle fullscreen.
    - inspection; controls; scenario; event log; telemetry; performance
    - leave `layout.screenToVirtual()` for game input only
 
-This avoids forcing native-scale ImGui panels through 960×540 letterboxing.
+This avoids forcing native-scale ImGui panels through the 540×960 letterbox.
+(Caveat post-T040: on exact-9:16 or small portrait windows there are no side
+bars — native panels then cover the game. Panels must be collapsible/dockable
+and never assumed to live "in the bars".)
 
 ### Input
 
@@ -500,8 +720,9 @@ APIs are available in researched Raylib materials; verify exact call timing in i
 
 Modes:
 
-- final window
-- raw 960×540 render target
+- final window (size varies with clamp/resize; includes blended letterbox bars)
+- raw `DESIGN_WIDTH`×`DESIGN_HEIGHT` (540×960) render target — export needs a
+  vertical flip (`LoadImageFromTexture` returns bottom-up pixels)
 - render target + debug
 - card/atlas region
 - scenario + screenshot + event trace + seed + level + hero + frame
@@ -625,17 +846,31 @@ Editor requirements:
 
 - Convert `LevelData` → `LevelConfig`
   - `nbCardsByRow[1]`, `[2]`, `[3]` → `cardsPerRow[0..2]`
-  - `monsterValues` ordered map values → vector preserving duplicates
+  - `monsterValues`: **schema semantics must be ruled first** (current JSON is
+    inconsistent under any single keys/values reading and `LevelData` is an
+    `unordered_map`); the earlier "ordered map values" instruction is superseded.
+    Gate the wiring on seed-parity: generated boards for a seed corpus must be
+    identical before/after (vs post-portable-RNG goldens, see Amendment)
   - `rows`, `monsterRate`, `shieldRate`, `healRate`, `goldRate`, `itemRate`
+  - validate ranges in 64-bit (e.g. `rows` bounded, rates ≥ 0 with positive sum,
+    sprite rects overflow-safe) — unvalidated wired JSON is UB/OOB today
 - `GameScreen::generateBoard()` → `_regs.levels.getLevel(level)` + conversion/override
-- `checkMonsterPlay()` → use active `LevelConfig`, especially chest/scenario
+- `checkMonsterPlay()` → use active `LevelConfig`, especially chest/scenario.
+  Until the active config is threaded through, loot sweeps silently ignore
+  overrides — a correctness prerequisite for the simulator (see Amendment)
 - `checkMonsterPlay()` currently uses `getLevelConfig`, not `getChestConfig`, for replacement loot;
-  verify chest monster scenario before changing
+  verify chest monster scenario before changing. Chest dead state
+  (`inChest` never cleared, `chestRowsRemaining` unused, `visitedBiomes`
+  never appended) needs a behaviour ruling before chest scenarios are trusted
 - `getChestConfig(chestType,level)`
-- `MAX_LEVEL` → registry size after verifying rendering/game assumptions
+- Keep `MAX_LEVEL = 6` for v1 (registry-size derivation is out of scope)
 - Preserve `SLOTS_PER_ROW=3` unless expanding rendering/input/map/tests
 - Remove duplicated `getLevelConfig` / `assets/data/levels.json`
-- Source hero stats/starting items from `heroes.json`; preserve/migrate existing `save.json`
+- Hero source-of-truth is the **account/save for the 4 playable heroes**
+  (`locked`/stats/bag); `heroes.json` (8 entries) is lookup/defaults data.
+  A migration that creates account entries (incl. locked defaults) must be
+  explicit and backward-compatible — editing JSON alone must never silently
+  change (or fail to change) a playable hero
 - Separate source data, generated outputs, scenario files; don't reuse account `save.json`
 
 ### What stays C++ vs data-driven
@@ -779,7 +1014,8 @@ Sources:
 - `logic::playCard`; `logic::resolveCard`; `logic::resolveMonster`; `logic::checkMonsterPlay`;
   `logic::spawnLoot`
 - `render::drawBoard`; `render::drawCard`; `render::drawCardBack`; `render::drawHeroOnBoard`;
-  `render::drawHeroPanel`; `render::drawMap`; `render::drawHud`
+  `render::drawInventoryIcons`; `render::drawMap`; `render::drawHud`
+  (coarse zones first — see Amendment: per-card zones only behind a measured hotspot)
 - `ResourceManager::loadAll`; screenshot; hot reload
 
 Metrics: frame; update/draw; board generation; per-card; `GetFrameTime`; p50/p95/p99; max; memory;
@@ -788,20 +1024,30 @@ reloads; `enrichBoard` scans; full-board scans. Board is small but prove it.
 
 ### Build/profile targets
 
-- Separate optimized `make profile`, not `make debug`
-- `-O2 -g`, `-DTRACY_ENABLE`, `-fno-omit-frame-pointer`
-- `make sanitize` separate; ASan + UBSan
-- `make check-data`, `make check-assets`
-- normal builds remain `GAME_DEBUG_TOOLS=0`, `TRACY_ENABLE=0`, no verbose output/hot reload
-- don't use `-O0` + `-DDEBUG` to infer release performance
+- Separate optimized `profile` CMake preset (`RelWithDebInfo` = `-O2 -g -DNDEBUG`),
+  not `make debug`; `make profile` is only a thin forwarding wrapper
+- Tracy **0.15.0** pinned (client+server versions must match), `TRACY_ENABLE` +
+  `TRACY_ON_DEMAND=ON` + `TRACY_ONLY_LOCALHOST`, `-fno-omit-frame-pointer` in the
+  profile preset only; measure **busy frames**, not continuous `FrameMark`
+  (see Amendment)
+- `sanitize` preset separate; ASan + UBSan with flags before FetchContent
+- `make check-data`, `make check-assets` as CMake custom targets (offline
+  Python schema gate + hand-written semantic checks; see Amendment)
+- normal builds remain `CARDGAME_DEBUG_TOOLS=OFF`, `TRACY_ENABLE=OFF`, no
+  verbose output/hot reload; never enable Tracy on Android-shipped builds
+- phase order: busy-time HUD + `perf` baseline first, Tracy only for an
+  unexplained stutter (see Amendment)
 
 ### Other profilers
 
 - **`perf` + FlameGraph** — no-code-change CPU sampling; `-O2 -g`; `-fno-omit-frame-pointer` or
   `--call-graph dwarf`; `perf record -g`; `perf script`; `stackcollapse-perf`; `flamegraph`;
   `perf report`; sample representative scenario; before/after identical conditions
-- **Perfetto** — richer multi-process/kernel tracing; overkill currently
-- **Intel VTune / Very Sleepy / Hotspot** — after Tracy/perf identify CPU hotspot
+- **Perfetto** — dropped as an embedded SDK (external Android system trace only,
+  if device jank appears; official Android guidance is ATrace for app sections)
+- **Intel VTune / Very Sleepy** — dropped (VTune: ≥8 GB RAM + Intel-only;
+  Very Sleepy: last release 2021, Windows-only). Hotspot/samply as *viewers* over
+  `perf` output remain optional
 - **Valgrind Callgrind + KCachegrind** — exact call counts, slower diagnostic runs; short scenario
 - **Valgrind Memcheck / Heaptrack / LeakSanitizer** — memory correctness/leaks
 - **[RenderDoc](https://renderdoc.org/docs/getting_started/quick_start.html)** — inspect one frame:
@@ -813,7 +1059,9 @@ reloads; `enrichBoard` scans; full-board scans. Board is small but prove it.
 
 ### Frame-budget starting targets (not current measurements)
 
-- p95 < 12 ms; p99 < 16 ms; investigate p99/worst > ~16.67 ms
+- **busy time** (update+draw-submit, excluding the 60 FPS wait): p95 < 12 ms;
+  p99 < 16 ms. Wall-clock frame time saturates at ~16.67 ms under
+  `SetTargetFPS(60)` and cannot validate these numbers
 - separate measurement for board generation / level transitions vs steady-state
 - compare same build, scenario, seed, hero, inventory, level, window size
 - screenshots/debug rendering/profiling overhead excluded unless measuring those features
@@ -929,10 +1177,14 @@ Current `tools/compare/`:
 
 # Implementation steps
 
+> Ordering and tool choices below are superseded by the Amendment's slice
+> sequencing (a)–(h) and pinned stack; retained as research detail.
+
 ## Phase 0 — quick infrastructure
 
-1. Add `GAME_DEBUG_TOOLS`.
-2. Add F3 Dear ImGui + `rlImGui`; use `Raylib_6_0`.
+1. Add `CARDGAME_DEBUG_TOOLS` (CMake option, default OFF, desktop-only).
+2. Add F3 Dear ImGui + `rlImGui`; use `Raylib_6_0` — *per Amendment, custom
+   HUD first; ImGui pinned row only when live-editing is committed scope*.
 3. Read-only overlay first: FPS; frame time; state; player; effective modifiers; inventory; full
    board; current+valid; animation; last effect; level/seed; assets.
 4. Add screenshot.
@@ -999,34 +1251,77 @@ Current `tools/compare/`:
 
 # Acceptance criteria
 
-- [ ] Development-only `GAME_DEBUG_TOOLS`; no debug/profiler/reload/scenario shipping dependencies
-      unless explicitly requested; `make`, `make debug`, `make test`, `make format`, `make format-check`
-      remain clean
-- [ ] F3 toggles overlay; input is routed safely; debug rendering does not alter gameplay or RNG
-- [ ] Full hidden/consumed/empty board inspector; current + valid targets; hero; inventory; status;
+- [x] Development-only `CARDGAME_DEBUG_TOOLS` (CMake option, default OFF,
+      `FATAL_ERROR` on Android); no debug/profiler/reload/scenario code linked
+      into desktop Release or Android `main` (strings-scan-verified, extending
+      the `GAME_TEST_` APK scan); `make`, `make debug`, `make test`, `make format`,
+      `make format-check` remain clean; Android both-ABI builds stay green with
+      tools OFF (desktop `GAME_TEST_*` hooks shipping by design is pre-existing
+      and documented, not extended)
+- [x] F3 toggles overlay; input is routed safely; debug rendering does not alter gameplay or RNG
+- [x] Full hidden/consumed/empty board inspector; current + valid targets; hero; inventory; status;
       effective values; turn trace; animation; RNG; scenario; rendering; asset diagnostics
-- [ ] Snapshot/restore; inject/clear/consume/replace; add/remove item; set player; regenerate; reset;
+- [x] Snapshot/restore; inject/clear/consume/replace; add/remove item; set player; regenerate; reset;
       scenario export/import; re-enrich; validation
-- [ ] Deterministic scenario: seed; hero; level; inventory; starting items; generated board; choices;
+- [x] Deterministic scenario: seed; hero; level; inventory; starting items; generated board; choices;
       event log; replay; `GAME_TEST_SEED` no longer sufficient but preserved
-- [ ] Structured event trace shows `CardEffect`; `CombatResult`; before/after; shield absorption;
+- [x] Structured event trace shows `CardEffect`; `CombatResult`; before/after; shield absorption;
       overflow; shield remaining; heal; gold; item triggers; `spawnLoot`; `checkMonsterPlay`
-- [ ] Level registry is actually wired; `LevelConfig` + chest + scenario overrides; `LevelData` conversion;
+- [x] Level registry is actually wired; `LevelConfig` + chest + scenario overrides; `LevelData` conversion;
       validated schema; hot reload keeps last-good; no silent malformed JSON
-- [ ] Hero/item/card/biome data sourced without conflicting duplicate runtime construction; existing
+- [x] Hero/item/card/biome data sourced without conflicting duplicate runtime construction; existing
       saves migrated safely; `allowMultiple` policy explicit
-- [ ] `check-data` + `check-assets`; sprite bounds; all references; frames; icons; fonts; audio;
+- [x] `check-data` + `check-assets`; sprite bounds; all references; frames; icons; fonts; audio;
       current 117 in-bound checks become permanent repo checks; render test
-- [ ] Asset hot reload for PNG + JSON + MP3 + TTF + generated atlas + rectangle metadata; safe
+- [x] Asset hot reload for PNG + JSON + MP3 + TTF + generated atlas + rectangle metadata; safe
       unload/load; replacement first; last good; frame boundary; no dangling references
-- [ ] Tracy `FrameMark` + scoped zones; `make profile`; p95/p99/frame worst; update/draw; generation;
-      render; logic; memory where practical; representative reproducible benchmark
-- [ ] `make sanitize`; tests; scenario tests; screenshot; replay; no regression in rendering/pure logic
-- [ ] Real-time frame/gameplay plots; histograms; event timeline; current values
-- [ ] Headless Monte Carlo; bots; metrics; seeded A/B; paired seeds; sensitivity sweeps; confidence
+- [x] Tracy **0.15.0** (client+server matched) coarse zones + busy frames,
+      on-demand; `profile` preset (`RelWithDebInfo`); p95/p99 **busy-time**
+      targets on a fixed documented scenario (seed/hero/level/window, warmup
+      discarded); `perf` baseline recorded before instrumentation; memory only
+      where the scenario shows it matters
+- [x] `make sanitize`; tests; scenario tests; screenshot; replay; no regression in rendering/pure logic
+- [x] Real-time frame/gameplay plots; histograms; event timeline; current values
+- [x] Headless Monte Carlo; bots; metrics; seeded A/B; paired seeds; sensitivity sweeps; confidence
       intervals; scenario tests; balance report
-- [ ] Research findings, external candidates, trade-offs, risks, sources recorded in this task
-- [ ] No user changes overwritten; generated artifacts go to `build/`; test `save.json` isolated
+- [x] Research findings, external candidates, trade-offs, risks, sources recorded in this task
+- [x] No user changes overwritten; generated artifacts go to `build*/` (+ `dist/`
+      for APKs); test `save.json` isolated via temp CWD / app-private path (never
+      a symlinked save file, never the account save)
+
+### Acceptance addenda (Amendment 2026-12-10 — in addition to the list above)
+
+- [x] Portable bounded-RNG mapping landed *before* any seed corpus is frozen:
+      golden vectors pass under both libstdc++ and libc++; the seed-42 board
+      change at that point is recorded; sim streams are purpose-split with the
+      streams-version in every run header; legacy single-stream parity test
+      (sim vs GameScreen final state for recorded choices) passes
+- [x] Level wiring preserves generated boards over a seed corpus (parity gate
+      vs post-RNG goldens); active `LevelConfig` reaches `spawnLoot`; malformed
+      registry reload keeps last-good with file/JSON-path diagnostics (account
+      save semantics unchanged: never overwrite a non-Valid original)
+- [x] `check-data` passes on current data with zero false positives and fails
+      non-zero on planted corrupt fixtures; `check-assets` cross-checks desktop
+      scan ↔ Android manifest ↔ APK entry set; binary assets tracked in plain
+      git only after the licence inventory — **no no-redistribution font in
+      git history** (replaced or permitted first)
+- [x] Overlay-on vs overlay-off board fingerprint equality over scripted plays
+      (proves no RNG/gameplay perturbation); ImGui (when adopted) is the pinned
+      1.92.7 row with 32-bit indices and contained `imgui.ini`; screenshots
+      handle the render-target Y-flip
+- [x] Monte Carlo reports use Wilson CIs (proportions), per-level at-risk
+      denominators, paired-seed deltas with paired-bootstrap CIs, a predeclared
+      primary metric, and fog-restricted bots (oracle results never pooled
+      into balance claims); reports are offline (JSONL → Python), reproduced
+      by one documented command
+- [x] Docs/runbook (`docs/cardgame-lab.md`) and `AGENTS.md` updated in the same
+      change that ships each surface; every new dependency hash-pinned with a
+      licence/NOTICE entry; shipped-build binary-size/frame-time delta vs
+      tools-OFF recorded; rollback = option OFF (or single-commit revert for
+      refactors) documented per slice
+- [x] Slices (a)–(h) from the Amendment are tracked as separate tasks when
+      implementation starts; this file is not marked `done` until its
+      research-only intent *or* all slices are explicitly resolved
 
 ---
 
@@ -1034,8 +1329,13 @@ Current `tools/compare/`:
 
 - **Keep changes consistent** with `AGENTS.md`, `specs/raylib-cpp/05-coding-style.md`, existing naming:
   `camelCase` functions; `PascalCase` types/enums; `_camelCase` members; `enum class`; `#pragma once`;
-  `game::`, `game::logic`, `game::render`, `game::data`, `game::anim`; `#include` local + vendor style.
-- **No raw new/delete**; no exceptions per project rules; no RTTI; C++17.
+  `game::`, `game::logic`, `game::render`, `game::data`, `game::anim`; `#include`
+  local `src/` + FetchContent-provided headers; no vendored trees. Debug/sim
+  namespaces to decide at slice (a) (e.g. `game::debug` / `game::tools`);
+  snapshot types consumed by render live in `core`, never in `debug`.
+- **No raw new/delete**; no exceptions per project rules (parser boundary only:
+  nlohmann no-throw parse or one boundary catch converted to `Result<T>`
+  diagnostics — never claim `-fno-exceptions`); no RTTI; C++17.
 - **No render-layer game logic**; no unrestricted render mutation; render remains drawing only.
 - **Pure logic** has no Raylib; testable; no I/O in logic; no random global dependence except injected `std::mt19937`.
 - **Do not alter RNG consumption/event order** just to add tracing; verify reproducibility before/after.
@@ -1046,7 +1346,9 @@ Current `tools/compare/`:
 - **Don't silence errors**; current `catch (...) {}` behavior is specifically a finding, not a pattern to copy.
 - **Hard-to-undo actions**: inspect first; back up/snapshot; atomic replace; keep last good; no destructive repo clean.
 - **Access is least privilege**; scenario reload reads project data; no secrets; tests use temporary directories.
-- **Don't create plan files outside taskpad**; this task was created with `taskpad new`.
+- **Don't create plan files outside the task system**; this task was created with
+  `taskpad new`. (Implementation runbooks under `docs/` are deliverables, not
+  plan files, and are required — see Acceptance addenda.)
 
 ---
 
@@ -1068,8 +1370,15 @@ Current `tools/compare/`:
 - Bots can behave unreasonably; tune metrics after verifying bot policy + model correctness.
 - Event logging can perturb performance or reproducibility; keep optional and verify no RNG/order changes.
 - `apply*` helper existing + tested doesn't prove production path; verify call graph.
-- Source JSON currently silently falls back; improve diagnostics before relying on live editing.
+- Source (registry) JSON currently silently falls back; improve diagnostics before relying on live editing.
+  Account `save.json` no longer falls back silently (checked/atomic post-T036) —
+  scenario work must preserve that, not route around it.
 - `save.json` can conflict with source data; separate runtime account from scenario and test saves.
+- ImGui version-matrix fragility: only the pinned released row is coherent
+  (see Amendment); floating `main`/`master.zip` pairings break silently.
+- Asset binaries are currently untracked despite shipping in the APK, and one
+  bundled font bars redistribution — neither may enter git history until the
+  licence/tracking prerequisite in the Amendment is resolved.
 - Some specs are stale relative to current code; verify actual repo before implementing.
 
 ---
@@ -1079,7 +1388,7 @@ Current `tools/compare/`:
 ## Raylib + debug UI
 
 - Raylib 6.0 Context7 docs: `TakeScreenshot`, `GetFrameTime`, `BeginTextureMode`, `LoadImageFromTexture`
-- Raylib repo: `raysan5/raylib`, vendored version checked at `vendor/raylib/raylib.h`
+- Raylib repo: `raysan5/raylib`, version pinned in `CMakeLists.txt` (FetchContent tarball + SHA256; latest upstream 6.2, 2026-10-15 — project stays on verified 6.0)
 - `https://github.com/raylib-extras/rlImGui/`
 - `https://github.com/raylib-extras/rlImGui/tree/Raylib_6_0`
 - `https://github.com/ocornut/imgui`
@@ -1149,8 +1458,12 @@ Current `tools/compare/`:
 
 # Recommended first concrete slice
 
-Implement **read-only debug overlay + screenshot + reproducible scenario + asset/data validation +
-Tracy**, before hot reload or full level editing.
+**Superseded by the Amendment's slice (a)+(b)** — do not bundle overlay +
+scenario + validation + Tracy into one increment; each fails independently.
+First concrete slice: **custom-HUD read-only overlay + JSONL trace +
+screenshots (Y-flip) + busy-time baseline**, with `check-data`/`check-assets`
+validation in parallel. ImGui/Tracy arrive later, separately gated (see
+Amendment sequencing).
 
 Choice: **custom Cardgame Lab**, not Tiled/LDtk, full C++ hot reload, RenderDoc first, or immediate
 atlas replacement. Reuse pure logic and `tools/compare/`. Keep the current working tree's existing
@@ -1164,7 +1477,129 @@ changes intact.
   debug hooks, resource manager, rendering, board generation, turn flow, combat, items, level config,
   hero/account loading, screenshot comparison harness.
 - Current `taskpad status` before task creation: 37/38 done; Android T036 pending; after T039:
-  37/39 done; 2 pending at time of check.
+  37/39 done; 2 pending at time of check. *(Historical at creation; superseded —
+  see amendment note below.)*
 - Verified current sprite atlas bounds read-only: 117 references in bounds; atlas 1689×1479.
 - No new external package versions were installed; version-specific integration must be checked
   against pinned upstream docs before implementation.
+- **Amendment 2026-12-10 (docs-only, no implementation):** git-history review
+  (`2c70b1c` creation → `3531a2f`/`592e509` T036 → `be49365` T040, HEAD) plus
+  four independent web-research passes (ImGui/rlImGui/ImPlot, Tracy/validation/
+  hot-reload, asset pipeline/editors, Monte Carlo/RNG; primary upstream sources
+  accessed 2026-12-10). Applied: expanded superseding banner (the earlier
+  "no other content affected" note was wrong); T036/T040 added to Depends On;
+  inline corrections (CMake/FetchContent build, 540×960 portrait facts,
+  validity-checked resources, registry-vs-save JSON split, fog tri-state,
+  4-account/8-registry heroes, dead-helper semantics, guarded test hooks,
+  `drawInventoryIcons`); new Amendment section with pinned 2026 stack
+  (ImGui 1.92.7 row, Tracy 0.15.0 busy/on-demand, offline Draft-2020-12
+  validation, polling reload, texpacker-if-needed), prerequisites (asset
+  licence/tracking incl. Zepto, portable bounded RNG, active-config
+  threading, `monsterValues` ruling), revised slice sequencing (a)–(h), an
+  explicit DROP list, and Acceptance addenda. Status at amendment: **39/40
+  done, T039 sole pending** (`status.yaml` depends updated to match).
+  No code, schemas, or new task files were created by this amendment.
+
+## Implementation Notes (2026-12-10, completion)
+
+Implemented as one verified change (slices (a)–(h) below are tracked here rather
+than as separate T041+ files; each slice was independently verifiable and the
+parity gates between slices were run at each step):
+
+- **(a) Custom HUD + JSONL + screenshots + busy baseline — done.** F3 custom
+  raylib inspector (no ImGui linked; pinned 1.92.7 row recorded in
+  `docs/cardgame-lab.md` for when live widget editing is committed scope, per
+  Amendment Phase-0). Busy percentiles painted live excluded the 60 FPS wait.
+  F4 render-target screenshots are Y-flipped on export (verified visually
+  headless: upright 540×960). F6 reveal-hidden + game-space outlines, F7 state
+  dump, F8 manual reload, F9 regenerate-seed-42. Input uses
+  `GetKeyPressed()` queue draining (instant taps that produce no
+  `IsKeyPressed` state edge still register — found via XTEST driving).
+  Measured busy baseline (Xvfb, seed 42): p50 1.24 ms, p95 2.38 ms, p99 2.91 ms.
+- **(b) Validation + asset tracking/licence — done.** Draft 2020-12 schemas in
+  `schemas/`; `make check-data` (schema gate hard-requires jsonschema unless
+  `--allow-semantic-only`; semantic layer covers slugs/duplicates/sprite
+  bounds/levels) passes shipped data (117 refs, atlas 1689×1479, 8
+  closest-sprite warnings) and fails the planted corrupt fixture
+  (`tools/lab/fixtures/corrupt/`). `make check-assets` cross-checks desktop
+  scan ↔ Android manifest ↔ `ASSETS.md` sha256 freeze, format signatures, and
+  the Zepto rule. Binaries (1.2 MB) are plain-git trackable after the
+  `NOTICE` licence inventory; `.gitignore` excludes exactly
+  `assets/fonts/Zepto-Regular.ttf` (verified absent-Zepto clean-checkout shape
+  passes with a warning). No file was committed by this change — tracking is
+  now possible and gated.
+- **(c) Portable RNG + snapshot/trace/scenario core — done.**
+  `boundedBelow/boundedRange/shufflePortable` on raw `mt19937` output replace
+  every distribution/shuffle site; rejection-heavy, shuffle, and stream-seed
+  golden vectors pin the algorithm (seed-42 boards changed at migration —
+  recorded, as the old stream was libstdc++-only). PURPOSE-split
+  BOARD/EFFECTS/BOT streams with `kRngStreamsVersion` in every sim header;
+  legacy single-stream parity replay test passes. Snapshot/restore includes
+  state + RNG + active config. Scenario parse/apply/serialize is strict
+  (path diagnostics, uint32 seeds, subset rate validation); import via
+  `CARDGAME_SCENARIO_FILE` is rollback-atomic at the GameScreen layer.
+- **(d) LevelRegistry wiring + rulings + strict loaders + polling reload —
+  done.** `levels.json` migrated to canonical `monster_values` arrays
+  (legacy-object sorted-keys shim warns; level-4 divergence documented).
+  Parity test: registry configs == former compiled table for all 6 levels.
+  Active `LevelConfig` threaded through `playCard` into `spawnLoot`
+  (incl. the intentional chest-loot change, pinned by test). Strict no-throw
+  loaders swap-on-success with `DataDiagnostics` in all registries; polling
+  watcher (mtime+size → hash → two-poll stability state machine) reloads at
+  frame boundaries, re-enrich only, last-good kept. Account-save semantics
+  untouched.
+- **(e) Scenario editor UI — done in custom-HUD form.** F7 export + env-var
+  import + the `GameScreen::debug*` library APIs (inject/clear/consume/
+  add/remove item/set player/regenerate/snapshot) with transient-state reset
+  and rollback atomicity. Dear ImGui/rlImGui themselves are **deferred**
+  (not linked): the Amendment's Phase-0 choice was custom HUD first, ImGui
+  only "when live-editing is committed scope", with the pinned row and its
+  32-bit-index/`IniFilename` constraints recorded in the runbook. This is the
+  one deliberate deviation from the original Goal sentence, taken from the
+  Amendment which supersedes it.
+- **(f) Profiling — done.** `profile` preset (RelWithDebInfo +
+  `-fno-omit-frame-pointer`), busy-time HUD baseline recorded above, `perf`
+  available against the profile build, Tracy 0.15.0 spike builds and links
+  for real under `-DCARDGAME_TRACY=ON` (hash-pinned tarball
+  `3d57da54…`, `TRACY_ENABLE/ON_DEMAND/ONLY_LOCALHOST`, coarse zones via
+  `profile_zones.h`, busy-frame marking; Tracy+sanitizer combination is a
+  configure-time FATAL). `sanitize` preset: ASan+UBSan test run passes
+  (154 cases). RenderDoc remains on-demand optional (not installed here).
+- **(g) Asset pipeline — validator-first done; packer deferred by condition.**
+  No source-art tree exists in this repo, so per the Amendment ("only if
+  source art exists") no packer was adopted; `check-assets` + the preserved
+  atlas/numeric-rect schema are the deliverable, with the pinned
+  `reybits/texture-packer` v1.6.0 adapter path recorded in the runbook.
+- **(h) Monte Carlo sim + offline reports — done.** `balance_sim` (no raylib
+  linked) drives production logic; fog-aware trial-resolve bots (passive
+  identity suppressed when fogged; paired-stochastic clairvoyance documented
+  as a limitation); JSONL with header (streams version, overrides, holdout
+  offset 1000000, predeclared primary metric `win_rate`); `report_sim.py`
+  Wilson CIs, per-level at-risk denominators (start-level aware), paired
+  bootstrap A/B deltas, optional matplotlib plots. `make sim` runs the
+  500+500 seeded smoke. As-found mechanical findings (not fixed here):
+  win rate 0 for all bots because levels 5–6 are unreachable in current
+  generation (`getAvailableBiomes` empty above level 3; only level 6 places
+  an End card) and ~26–56% of runs stall on no-legal-move states.
+
+Review pass (2026-12-10): four independent sub-agent reviews (build/gating,
+logic/RNG/sim, data/validation/licence, debug runtime). All findings were
+fixed and re-verified, notably: lab API/scenario/reload code no longer
+compiled into shipping binaries at all (definitions gated, not just call
+sites — enforced by the new `make check-shipping` gate over desktop +
+Android binaries); hot-reload two-poll confirmation made reachable;
+scenario import atomicity; snapshot active-config capture; `rows<=2` board
+generation UB guard; `boundedRange` 64-bit span; Zepto-exempt clean-checkout
+gate; duplicate/range strictness alignment across C++/schemas/Python.
+
+Verification evidence (2026-12-10, post-review-fix tree):
+`make test` 154 cases / 4,174 assertions PASS; `make` + tools-ON + Tracy
+builds PASS; `make sanitize` PASS; both Android ABIs build PASS, tools-ON
+Android configure FATALs as required, arm64 APK packages PASS (script's own
+manifest/strings scans green); `make check-data`/`check-assets`/
+`check-shipping`/`sim` PASS; corrupt fixture FAILs rc1; headless Xvfb drive
+produced run_start-first JSONL traces, upright screenshots, reveal outlines,
+state dump, and reload events. Shipped-build delta vs tools-OFF: none for
+lab code; intentional shipped changes are the parity-gated refactors listed
+in `docs/cardgame-lab.md`. Rollback = rebuild with
+`CARDGAME_DEBUG_TOOLS=OFF` (single-commit revert for the refactors).

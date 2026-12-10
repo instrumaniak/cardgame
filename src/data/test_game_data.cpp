@@ -341,18 +341,33 @@ TEST_CASE("LevelRegistry: loadFromJson") {
     CHECK(l.itemRate == 1);
   }
 
-  SUBCASE("level 4 monster_values") {
+  SUBCASE("level 4 monster_values (T039 array ruling)") {
     LevelData l = reg.getLevel(4);
     CHECK(l.monsterValues.size() == 8);
-    CHECK(l.monsterValues[1] == 9);
-    CHECK(l.monsterValues[8] == 11);
+    CHECK(l.monsterValues[0] == 9);
+    CHECK(l.monsterValues[7] == 11);
   }
 
-  SUBCASE("level 6 monster_values") {
+  SUBCASE("level 6 monster_values (T039 array ruling)") {
     LevelData l = reg.getLevel(6);
     CHECK(l.monsterValues.size() == 9);
-    CHECK(l.monsterValues[5] == 10);
-    CHECK(l.monsterValues[13] == 10);
+    CHECK(l.monsterValues.front() == 5);
+    CHECK(l.monsterValues.back() == 13);
+  }
+
+  SUBCASE("registry LevelConfig matches compiled getLevelConfig for all levels") {
+    for (int level = 1; level <= 6; ++level) {
+      LevelConfig fromRegistry = reg.toLevelConfig(level);
+      LevelConfig compiled = logic::getLevelConfig(level);
+      CHECK(fromRegistry.rows == compiled.rows);
+      CHECK(fromRegistry.cardsPerRow == compiled.cardsPerRow);
+      CHECK(fromRegistry.monsterRate == compiled.monsterRate);
+      CHECK(fromRegistry.shieldRate == compiled.shieldRate);
+      CHECK(fromRegistry.healRate == compiled.healRate);
+      CHECK(fromRegistry.goldRate == compiled.goldRate);
+      CHECK(fromRegistry.itemRate == compiled.itemRate);
+      CHECK(fromRegistry.monsterValues == compiled.monsterValues);
+    }
   }
 }
 

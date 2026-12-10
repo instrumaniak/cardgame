@@ -47,7 +47,18 @@ void HomeScreen::onEnter() {
   // ReadError → session-only default, original preserved (never overwritten).
   _account = loadOrCreateAccount();
 
-  _heroReg.loadFromJson(data::readFile(assetPath("assets/data/heroes.json")));
+  {
+    data::DataDiagnostics heroDiagnostics;
+    if (!_heroReg.loadFromJsonStrict(
+          data::readFile(assetPath("assets/data/heroes.json")),
+          heroDiagnostics,
+          "assets/data/heroes.json"
+        )) {
+      for (const auto& error : heroDiagnostics.errors) {
+        TraceLog(LOG_WARNING, "DATA: %s", error.c_str());
+      }
+    }
+  }
 
   _selectedIndex = -1;
   _pulseTime = 0.0f;
@@ -187,6 +198,11 @@ void HomeScreen::handleClick(Vector2 mousePos) {
 }
 
 void HomeScreen::handleDragStart(Vector2 mousePos) {
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (_inputCapturedByLab) {
+    return;
+  }
+#endif
   // Tap-drop-to-start (T040): pressing the drop card with a selected,
   // unlocked hero starts the run. Checked before the hero loop.
   {

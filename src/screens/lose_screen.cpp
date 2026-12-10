@@ -61,7 +61,11 @@ void LoseScreen::update(float dt) {
   _primaryBtn.hovered = CheckCollisionPointRec(mousePos, _primaryBtn.bounds);
   _mainMenuBtn.hovered = CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds);
 
+#ifdef CARDGAME_DEBUG_TOOLS
+  if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !_inputCapturedByLab) {
+#else
   if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+#endif
     if (CheckCollisionPointRec(mousePos, _primaryBtn.bounds)) {
       _screenManager->switchTo(ScreenID::Game);
     } else if (CheckCollisionPointRec(mousePos, _mainMenuBtn.bounds)) {

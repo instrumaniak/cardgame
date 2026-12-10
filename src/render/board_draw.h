@@ -16,7 +16,8 @@ void drawBoard(
   float y,
   const std::vector<Card>& items,
   int hoveredCol = -1,
-  bool hoverValid = false
+  bool hoverValid = false,
+  bool revealHidden = false // T039 debug tools only; shipping passes false
 );
 
 } // namespace game::render

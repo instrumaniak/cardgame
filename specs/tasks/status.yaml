@@ -306,10 +306,12 @@ tasks:
     critical: false
   T039:
     name: Cardgame Lab debugging tuning tooling
-    status: pending
+    status: done
     depends:
       - T030
+      - T036
       - T038
+      - T040
     phase: 6
     critical: false
   T040:

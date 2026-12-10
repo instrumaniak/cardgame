@@ -1,0 +1,12 @@
+[
+  {
+    "rows": -3,
+    "monster_rate": -10,
+    "shield_rate": 33,
+    "heal_rate": 33,
+    "gold_rate": 33,
+    "item_rate": 1,
+    "nb_cards_by_row": {"1": 10, "2": 15, "3": 75},
+    "monster_values": ["not-a-number"]
+  }
+]

@@ -19,6 +19,7 @@ local.properties
 .gradle/
 .cxx/
 .externalNativeBuild/
+__pycache__
 
 # Legacy vendored dependencies (superseded by pinned FetchContent in T036)
 # Shipped assets/ files ARE tracked (clean checkouts need them); only

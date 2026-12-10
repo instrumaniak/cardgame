@@ -412,8 +412,8 @@ TEST_CASE("resolveGold — ruby 25% HP") {
   SUBCASE("Ruby procs — HP increases") {
     PlayerState player = makePlayer(20, 20, 0);
     std::vector<Card> items = {makeItem(Cards::Ruby)};
-    // Seed 5 produces dist(rng) == 0 (25% proc)
-    std::mt19937 rng(5);
+    // Seed 2 produces boundedBelow(rng, 4) == 0 (25% proc, portable RNG)
+    std::mt19937 rng(2);
     Card gold = makeGold(5);
     CardEffect effect = resolveGold(gold, player, items, rng);
     CHECK(player.gold.amount == 5);
@@ -480,7 +480,7 @@ TEST_CASE("resolveGold — ruby + amethyst") {
       makeItem(Cards::Ruby),
       makeItem(Cards::Amethyst),
     };
-    std::mt19937 rng(5);
+    std::mt19937 rng(2); // boundedBelow(rng, 4) == 0 under portable RNG
     Card gold = makeGold(5);
     CardEffect effect = resolveGold(gold, player, items, rng);
     CHECK(player.gold.amount == 10);

@@ -5,6 +5,7 @@
 #include "core/entities.h"
 #include "core/types.h"
 #include "logic/level_config.h"
+#include "logic/rng_utils.h"
 
 #include <random>
 #include <string>
@@ -20,23 +21,42 @@ struct GeneratedBoard {
   bool hasEndCard = false;
 };
 
-// Weighted random selection using cumulative distribution
+// Weighted random selection using cumulative distribution.
+// Portable: the roll comes from boundedBelow() on raw mt19937 output, never
+// from std::uniform_int_distribution (implementation-defined). Degenerate
+// inputs (empty list, non-positive total weight) return the first entry
+// instead of invoking UB; strict data validation rejects them upstream.
 template <typename T>
 T weightedPick(const std::vector<std::pair<T, int>>& rates, std::mt19937& rng) {
-  int total = 0;
-  for (const auto& [val, weight] : rates) {
-    total += weight;
+  if (rates.empty()) {
+    return T{};
   }
-  std::uniform_int_distribution<int> dist(0, total - 1);
-  int roll = dist(rng);
-  int cumulative = 0;
+  long long total = 0;
   for (const auto& [val, weight] : rates) {
+    if (weight > 0) {
+      total += weight;
+    }
+  }
+  if (total <= 0) {
+    return rates.front().first;
+  }
+  if (total > 0xFFFFFFFFLL) {
+    // Defensive only: validated configs cap every weight (see strict
+    // loaders / scenario / sim CLI), so totals fit in uint32_t.
+    return rates.front().first;
+  }
+  uint32_t roll = boundedBelow(rng, static_cast<uint32_t>(total));
+  long long cumulative = 0;
+  for (const auto& [val, weight] : rates) {
+    if (weight <= 0) {
+      continue;
+    }
     cumulative += weight;
     if (roll < cumulative) {
       return val;
     }
   }
-  return rates.back().first; // unreachable — dist is [0, total-1]
+  return rates.back().first; // unreachable for total > 0
 }
 
 // Generate a full board for a level

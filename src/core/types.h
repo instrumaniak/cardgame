@@ -56,6 +56,20 @@ struct CardEffect {
   std::string message;
   Sfx soundEffect = Sfx::None;
   bool monsterAttacked = false;
+  // Enriched trace fields (T039): populated by resolveMonster from
+  // CombatResult so debug traces/sim reports never re-derive combat math.
+  // hpDamage is the overflow that reached HP after shield absorption.
+  // Caveats: shieldAbsorbed+shieldRemaining need not sum to the pre-fight
+  // shield (Ring of Courage adds +5 to remaining; Dragon Wing replaces
+  // effective shield with the wing count). `dodged` is currently always
+  // false — an invisibility-cloak dodge surfaces as monsterAttacked=false
+  // through playCard, or no passive attack in checkMonsterPlay. The
+  // passive monster's own breakdown is not returned here; consumers diff
+  // before/after summaries (see logic::TurnTrace).
+  int shieldAbsorbed = 0;
+  int shieldRemaining = 0;
+  int hpDamage = 0;
+  bool dodged = false;
 };
 
 struct Button {

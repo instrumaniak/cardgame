@@ -33,7 +33,7 @@ endif
 
 BUILD_DIR ?= build
 
-.PHONY: all run debug release test clean format format-check
+.PHONY: all run debug release test clean format format-check profile sanitize check-data check-assets check-shipping sim
 
 all:
 	$(CMAKE_BIN) -S . -B $(BUILD_DIR) $(GENERATOR_ARGS) -DCMAKE_BUILD_TYPE=Release
@@ -65,3 +65,33 @@ format:
 format-check:
 	$(CMAKE_BIN) -S . -B $(BUILD_DIR) $(GENERATOR_ARGS) -DCMAKE_BUILD_TYPE=Release
 	$(CMAKE_BIN) --build $(BUILD_DIR) --target format-check
+
+# Cardgame Lab (T039): development-only tools, desktop only. Shipping
+# builds (`make`, `make debug`) never enable CARDGAME_DEBUG_TOOLS.
+profile:
+	$(CMAKE_BIN) --preset profile
+	$(CMAKE_BIN) --build build-profile --target cardgame
+
+sanitize:
+	$(CMAKE_BIN) --preset sanitize
+	$(CMAKE_BIN) --build build-sanitize --target run_tests
+	./build-sanitize/run_tests
+
+check-data:
+	$(CMAKE_BIN) -S . -B $(BUILD_DIR) $(GENERATOR_ARGS) -DCMAKE_BUILD_TYPE=Release
+	$(CMAKE_BIN) --build $(BUILD_DIR) --target check-data
+
+check-assets:
+	$(CMAKE_BIN) -S . -B $(BUILD_DIR) $(GENERATOR_ARGS) -DCMAKE_BUILD_TYPE=Release
+	$(CMAKE_BIN) --build $(BUILD_DIR) --target check-assets
+
+# T039 shipping-leak gate: default builds must contain no lab surface.
+check-shipping: all
+	python3 tools/lab/check_shipping.py $(BUILD_DIR)/cardgame $(wildcard build-android-arm64-v8a/lib/arm64-v8a/libmain.so) $(wildcard build-android-armeabi-v7a/lib/armeabi-v7a/libmain.so)
+
+sim:
+	$(CMAKE_BIN) --preset debug-tools
+	$(CMAKE_BIN) --build build-debug-tools --target balance_sim
+	./build-debug-tools/balance_sim --runs 500 --out build/debug/sim-greedy.jsonl
+	./build-debug-tools/balance_sim --bot random --runs 500 --out build/debug/sim-random.jsonl
+	python3 tools/lab/report_sim.py build/debug/sim-greedy.jsonl --compare build/debug/sim-random.jsonl

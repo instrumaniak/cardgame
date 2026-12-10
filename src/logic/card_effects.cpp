@@ -4,6 +4,7 @@
 #include "core/slugs.h"
 #include "logic/combat.h"
 #include "logic/items.h"
+#include "logic/rng_utils.h"
 
 namespace game::logic {
 
@@ -44,6 +45,10 @@ CardEffect resolveMonster(const Card& card, PlayerState& player, std::vector<Car
 
   CardEffect effect{};
   effect.damage = combat.damageToPlayer;
+  effect.hpDamage = combat.damageToPlayer;
+  effect.shieldAbsorbed = combat.shieldAbsorbed;
+  effect.shieldRemaining = combat.playerShieldRemaining;
+  effect.dodged = combat.dodged;
   effect.goldEarned = combat.goldGained;
   effect.soundEffect = Sfx::Hit;
   if (combat.dodged) {
@@ -105,8 +110,7 @@ resolveGold(const Card& card, PlayerState& player, std::vector<Card>& items, std
   int goldEarned = card.value;
 
   if (hasItem(items, Cards::Ruby)) {
-    std::uniform_int_distribution<int> dist(0, 3);
-    if (dist(rng) == 0) {
+    if (boundedBelow(rng, 4) == 0) {
       player.health.current += 1;
     }
   }

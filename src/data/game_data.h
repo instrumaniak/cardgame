@@ -31,6 +31,10 @@ struct ItemEntry {
   std::string slug;
   std::string name;
   std::string description;
+  // T039 ruling: JSON "type" is preserved (default "item"); type=drop items
+  // (monster-egg) become CardType::Drop cards. playCard treats Item/Drop
+  // identically for pickup, so this changes no production flow.
+  std::string type;
   bool allowMultiple;
   int spriteX, spriteY, spriteW, spriteH;
 };
@@ -51,13 +55,37 @@ struct LevelData {
   int rows;
   int monsterRate, shieldRate, healRate, goldRate, itemRate;
   std::unordered_map<int, int> nbCardsByRow;
-  std::unordered_map<int, int> monsterValues;
+  // T039 ruling (supersedes the inconsistent legacy object): monster_values
+  // is an ordered array multiset — uniform pick by index, boss = back().
+  // Legacy objects are read as sorted keys with a warning.
+  std::vector<int> monsterValues;
 };
 
 struct BiomeData {
   std::string slug;
   std::string name;
   int level;
+};
+
+// Strict-load diagnostics (T039): file/JSON-path messages, never thrown.
+// Strict loaders build into temporaries and swap only on full success, so a
+// malformed reload keeps the last-good registry untouched.
+struct DataDiagnostics {
+  std::vector<std::string> errors;
+  std::vector<std::string> warnings;
+  bool ok() const {
+    return errors.empty();
+  }
+  void addError(const std::string& message) {
+    errors.push_back(message);
+  }
+  void addWarning(const std::string& message) {
+    warnings.push_back(message);
+  }
+  void merge(const DataDiagnostics& other) {
+    errors.insert(errors.end(), other.errors.begin(), other.errors.end());
+    warnings.insert(warnings.end(), other.warnings.begin(), other.warnings.end());
+  }
 };
 
 class CardRegistry {
@@ -68,6 +96,9 @@ class CardRegistry {
 
 public:
   void loadFromJson(const std::string& jsonStr);
+  bool loadFromJsonStrict(
+    const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+  );
   Card getCard(CardType type, int value) const;
   Card getMonster(const std::string& biome, int value) const;
   bool hasCard(CardType type, int value) const;
@@ -79,8 +110,12 @@ class ItemRegistry {
 
 public:
   void loadFromJson(const std::string& jsonStr);
+  bool loadFromJsonStrict(
+    const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+  );
   Card getItem(const std::string& slug) const;
   bool hasItem(const std::string& slug) const;
+  const ItemEntry* entry(const std::string& slug) const;
 };
 
 class HeroRegistry {
@@ -88,6 +123,9 @@ class HeroRegistry {
 
 public:
   void loadFromJson(const std::string& jsonStr);
+  bool loadFromJsonStrict(
+    const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+  );
   HeroData getHero(const std::string& slug) const;
   std::vector<HeroData> allHeroes() const;
   bool hasHero(const std::string& slug) const;
@@ -98,7 +136,16 @@ class LevelRegistry {
 
 public:
   void loadFromJson(const std::string& jsonStr);
+  bool loadFromJsonStrict(
+    const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+  );
   LevelData getLevel(int level) const;
+  size_t size() const {
+    return _levels.size();
+  }
+  // Registry -> production LevelConfig (T039 wiring). Falls back to the
+  // compiled defaults when the registry is empty or level out of range.
+  LevelConfig toLevelConfig(int level) const;
 };
 
 class BiomeRegistry {
@@ -106,6 +153,9 @@ class BiomeRegistry {
 
 public:
   void loadFromJson(const std::string& jsonStr);
+  bool loadFromJsonStrict(
+    const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+  );
   BiomeData getBiome(const std::string& slug) const;
   std::vector<std::string> getBiomesForLevel(int level) const;
 };
@@ -116,11 +166,16 @@ struct AllRegistries {
   HeroRegistry heroes;
   LevelRegistry levels;
   BiomeRegistry biomes;
+  DataDiagnostics diagnostics;
 };
 
 std::string readFile(const std::string& path);
 
 AllRegistries loadAllRegistries();
+
+// Strict whole-set reload (T039 hot reload path): loads into `out` and
+// returns false without touching `out` if any file fails validation.
+bool loadAllRegistriesStrict(AllRegistries& out, DataDiagnostics& diagnostics);
 
 void enrichBoard(
   std::vector<std::vector<CardSlot>>& board,

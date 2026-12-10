@@ -4,6 +4,7 @@
 #include "core/paths.h"
 #include "core/slugs.h"
 
+#include <algorithm>
 #include <cctype>
 #include <fstream>
 #include <memory>
@@ -92,6 +93,147 @@ std::string replaceInteger(const std::string& text, int from, int to) {
   return result;
 }
 
+// --- Strict loader helpers (T039): no-throw parse, JSON-path diagnostics ---
+
+std::string diagAt(const std::string& source, const std::string& where, const std::string& msg) {
+  return source + ": " + where + " " + msg;
+}
+
+bool parseJsonStrict(
+  const std::string& jsonStr, const std::string& source, DataDiagnostics& diagnostics, json& out
+) {
+  if (jsonStr.empty()) {
+    diagnostics.addError(diagAt(source, "$", "empty input"));
+    return false;
+  }
+  out = json::parse(jsonStr, nullptr, false);
+  if (out.is_discarded()) {
+    diagnostics.addError(diagAt(source, "$", "malformed JSON"));
+    return false;
+  }
+  return true;
+}
+
+bool strictString(
+  const json& obj,
+  const char* key,
+  std::string& out,
+  DataDiagnostics& diagnostics,
+  const std::string& source,
+  const std::string& where,
+  bool required
+) {
+  if (!obj.contains(key)) {
+    if (required) {
+      diagnostics.addError(diagAt(source, where + "." + key, "missing required string"));
+      return false;
+    }
+    return true;
+  }
+  if (!obj[key].is_string()) {
+    diagnostics.addError(diagAt(source, where + "." + key, "expected string"));
+    return false;
+  }
+  out = obj[key].get<std::string>();
+  return true;
+}
+
+bool strictInt(
+  const json& obj,
+  const char* key,
+  long long& out,
+  DataDiagnostics& diagnostics,
+  const std::string& source,
+  const std::string& where,
+  bool required
+) {
+  if (!obj.contains(key)) {
+    if (required) {
+      diagnostics.addError(diagAt(source, where + "." + key, "missing required integer"));
+      return false;
+    }
+    return true;
+  }
+  if (!obj[key].is_number_integer()) {
+    diagnostics.addError(diagAt(source, where + "." + key, "expected integer"));
+    return false;
+  }
+  out = obj[key].get<long long>();
+  return true;
+}
+
+bool intInRange(long long v, long long lo, long long hi);
+
+bool strictSprite(
+  const json& entry,
+  int& x,
+  int& y,
+  int& w,
+  int& h,
+  DataDiagnostics& diagnostics,
+  const std::string& source,
+  const std::string& where,
+  bool requireSize
+) {
+  if (!entry.contains("sprite") || !entry["sprite"].is_object()) {
+    diagnostics.addError(diagAt(source, where + ".sprite", "expected sprite object"));
+    return false;
+  }
+  const auto& sp = entry["sprite"];
+  long long xv = 0;
+  long long yv = 0;
+  long long wv = 0;
+  long long hv = 0;
+  bool ok = strictInt(sp, "x", xv, diagnostics, source, where + ".sprite", true);
+  ok &= strictInt(sp, "y", yv, diagnostics, source, where + ".sprite", true);
+  if (requireSize) {
+    ok &= strictInt(sp, "w", wv, diagnostics, source, where + ".sprite", true);
+    ok &= strictInt(sp, "h", hv, diagnostics, source, where + ".sprite", true);
+    if (wv <= 0 || hv <= 0) {
+      diagnostics.addError(diagAt(source, where + ".sprite", "w/h must be > 0"));
+      ok = false;
+    }
+  }
+  if (xv < 0 || yv < 0) {
+    diagnostics.addError(diagAt(source, where + ".sprite", "x/y must be >= 0"));
+    ok = false;
+  }
+  // Range-check before narrowing to int (atlas-bounds enforcement itself is
+  // the offline check-assets gate; here we guarantee no overflow/UB).
+  if (xv > 10000000 || yv > 10000000 || wv > 10000000 || hv > 10000000) {
+    diagnostics.addError(diagAt(source, where + ".sprite", "coordinate out of range"));
+    ok = false;
+  }
+  x = intInRange(xv, 0, 10000000) ? static_cast<int>(xv) : 0;
+  y = intInRange(yv, 0, 10000000) ? static_cast<int>(yv) : 0;
+  w = intInRange(wv, 0, 10000000) ? static_cast<int>(wv) : 0;
+  h = intInRange(hv, 0, 10000000) ? static_cast<int>(hv) : 0;
+  return ok;
+}
+
+bool intInRange(long long v, long long lo, long long hi) {
+  return v >= lo && v <= hi;
+}
+
+// Decimal keys only ("1abc", "+1", " 1" rejected); full consumption required.
+bool parseStrictKey(const std::string& key, long long& out) {
+  if (key.empty()) {
+    return false;
+  }
+  for (char c : key) {
+    if (c < '0' || c > '9') {
+      return false;
+    }
+  }
+  try {
+    size_t pos = 0;
+    out = std::stoll(key, &pos);
+    return pos == key.size();
+  } catch (...) {
+    return false;
+  }
+}
+
 } // anonymous namespace
 
 std::string readFile(const std::string& path) {
@@ -137,58 +279,181 @@ std::string readFile(const std::string& path) {
 }
 
 void CardRegistry::loadFromJson(const std::string& jsonStr) {
-  if (jsonStr.empty())
-    return;
-  try {
-    json j = json::parse(jsonStr);
+  DataDiagnostics diagnostics;
+  loadFromJsonStrict(jsonStr, diagnostics, "<legacy loadFromJson>");
+}
 
-    auto parseEntry = [](const json& e) -> CardEntry {
-      CardEntry entry;
-      entry.slug = e.value("slug", "");
-      entry.type = cardTypeFromString(e.value("type", ""));
-      entry.value = e.value("value", 0);
-      entry.name = e.value("name", "");
-      entry.description = e.value("description", "");
-      auto sp = e.value("sprite", json::object());
-      entry.spriteX = sp.value("x", 0);
-      entry.spriteY = sp.value("y", 0);
-      entry.spriteW = sp.value("w", 0);
-      entry.spriteH = sp.value("h", 0);
-      return entry;
-    };
+bool CardRegistry::loadFromJsonStrict(
+  const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+) {
+  json j;
+  if (!parseJsonStrict(jsonStr, sourceName, diagnostics, j)) {
+    return false;
+  }
+  if (!j.is_object()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected object"));
+    return false;
+  }
 
-    auto parseMonster = [](const json& e) -> MonsterEntry {
-      MonsterEntry entry;
-      entry.value = e.value("value", 0);
-      entry.name = e.value("name", "");
-      entry.description = e.value("description", "");
-      auto sp = e.value("sprite", json::object());
-      entry.spriteX = sp.value("x", 0);
-      entry.spriteY = sp.value("y", 0);
-      entry.spriteW = sp.value("w", 0);
-      entry.spriteH = sp.value("h", 0);
-      return entry;
-    };
+  for (const char* section : {"monsters", "shields", "heals", "golds"}) {
+    if (!j.contains(section)) {
+      diagnostics.addError(
+        diagAt(sourceName, "$." + std::string(section), "missing required section")
+      );
+      return false;
+    }
+  }
 
-    for (auto& [typeStr, arr] : j.items()) {
-      if (typeStr == "monsters") {
-        for (auto& [biome, monsters] : arr.items()) {
-          for (auto& e : monsters) {
-            MonsterEntry entry = parseMonster(e);
-            _monsters[biome][entry.value] = entry;
-          }
+  std::unordered_map<int, std::unordered_map<int, CardEntry>> byTypeValue;
+  std::unordered_map<std::string, std::unordered_map<int, MonsterEntry>> monsters;
+  bool ok = true;
+
+  for (auto& [typeStr, arr] : j.items()) {
+    std::string section = "$." + typeStr;
+    if (typeStr == "monsters") {
+      if (!arr.is_object()) {
+        diagnostics.addError(diagAt(sourceName, section, "expected biome object"));
+        ok = false;
+        continue;
+      }
+      if (arr.empty()) {
+        diagnostics.addError(diagAt(sourceName, section, "expected non-empty biome object"));
+        ok = false;
+        continue;
+      }
+      for (auto& [biome, biomeArr] : arr.items()) {
+        if (!biomeArr.is_array() || biomeArr.empty()) {
+          diagnostics.addError(diagAt(sourceName, section + "." + biome, "expected array"));
+          ok = false;
+          continue;
         }
-      } else if (typeStr == "shields" || typeStr == "heals" || typeStr == "golds") {
-        CardType ct = cardTypeFromString(typeStr);
-        for (auto& e : arr) {
-          CardEntry entry = parseEntry(e);
-          entry.type = ct;
-          _byTypeValue[static_cast<int>(ct)][entry.value] = entry;
+        size_t i = 0;
+        for (auto& e : biomeArr) {
+          std::string where = section + "." + biome + "[" + std::to_string(i++) + "]";
+          MonsterEntry entry{};
+          long long value = 0;
+          bool entryOk = e.is_object();
+          if (!entryOk) {
+            diagnostics.addError(diagAt(sourceName, where, "expected object"));
+            ok = false;
+            continue;
+          }
+          entryOk &= strictInt(e, "value", value, diagnostics, sourceName, where, true);
+          entryOk &= strictString(e, "name", entry.name, diagnostics, sourceName, where, true);
+          entryOk &= strictString(
+            e, "description", entry.description, diagnostics, sourceName, where, false
+          );
+          entryOk &= strictSprite(
+            e,
+            entry.spriteX,
+            entry.spriteY,
+            entry.spriteW,
+            entry.spriteH,
+            diagnostics,
+            sourceName,
+            where,
+            true
+          );
+          if (!intInRange(value, 0, 100000)) {
+            diagnostics.addError(diagAt(sourceName, where + ".value", "out of range [0,100000]"));
+            entryOk = false;
+          }
+          if (!entryOk) {
+            ok = false;
+            continue;
+          }
+          entry.value = static_cast<int>(value);
+          if (entry.name.empty()) {
+            diagnostics.addError(diagAt(sourceName, where + ".name", "must not be empty"));
+            ok = false;
+            continue;
+          }
+          if (monsters[biome].count(entry.value) != 0) {
+            diagnostics.addError(diagAt(sourceName, where, "duplicate monster (biome,value)"));
+            ok = false;
+            continue;
+          }
+          monsters[biome][entry.value] = entry;
         }
       }
+    } else if (typeStr == "shields" || typeStr == "heals" || typeStr == "golds") {
+      if (!arr.is_array()) {
+        diagnostics.addError(diagAt(sourceName, section, "expected array"));
+        ok = false;
+        continue;
+      }
+      if (arr.empty()) {
+        diagnostics.addError(diagAt(sourceName, section, "expected non-empty array"));
+        ok = false;
+        continue;
+      }
+      CardType ct = cardTypeFromString(typeStr);
+      size_t i = 0;
+      for (auto& e : arr) {
+        std::string where = section + "[" + std::to_string(i++) + "]";
+        CardEntry entry{};
+        long long value = 0;
+        if (!e.is_object()) {
+          diagnostics.addError(diagAt(sourceName, where, "expected object"));
+          ok = false;
+          continue;
+        }
+        bool entryOk = true;
+        entryOk &= strictString(e, "slug", entry.slug, diagnostics, sourceName, where, true);
+        entryOk &= strictInt(e, "value", value, diagnostics, sourceName, where, true);
+        entryOk &= strictString(e, "name", entry.name, diagnostics, sourceName, where, true);
+        entryOk &=
+          strictString(e, "description", entry.description, diagnostics, sourceName, where, false);
+        std::string typeText;
+        entryOk &= strictString(e, "type", typeText, diagnostics, sourceName, where, false);
+        if (!typeText.empty() && cardTypeFromString(typeText) != ct) {
+          diagnostics.addError(diagAt(sourceName, where + ".type", "type disagrees with section"));
+          entryOk = false;
+        }
+        entryOk &= strictSprite(
+          e,
+          entry.spriteX,
+          entry.spriteY,
+          entry.spriteW,
+          entry.spriteH,
+          diagnostics,
+          sourceName,
+          where,
+          true
+        );
+        if (!intInRange(value, 0, 100000)) {
+          diagnostics.addError(diagAt(sourceName, where + ".value", "out of range [0,100000]"));
+          entryOk = false;
+        }
+        if (!entryOk) {
+          ok = false;
+          continue;
+        }
+        entry.type = ct;
+        entry.value = static_cast<int>(value);
+        if (entry.slug.empty() || entry.name.empty()) {
+          diagnostics.addError(diagAt(sourceName, where, "slug/name must not be empty"));
+          ok = false;
+          continue;
+        }
+        if (byTypeValue[static_cast<int>(ct)].count(entry.value) != 0) {
+          diagnostics.addError(diagAt(sourceName, where, "duplicate (type,value) entry"));
+          ok = false;
+          continue;
+        }
+        byTypeValue[static_cast<int>(ct)][entry.value] = entry;
+      }
+    } else {
+      diagnostics.addWarning(diagAt(sourceName, section, "unknown section ignored"));
     }
-  } catch (...) {
   }
+
+  if (!ok) {
+    return false; // last-good registry untouched
+  }
+  _byTypeValue = std::move(byTypeValue);
+  _monsters = std::move(monsters);
+  return true;
 }
 
 Card CardRegistry::getCard(CardType type, int value) const {
@@ -268,34 +533,99 @@ bool CardRegistry::hasMonster(const std::string& biome, int value) const {
 }
 
 void ItemRegistry::loadFromJson(const std::string& jsonStr) {
-  if (jsonStr.empty())
-    return;
-  try {
-    json j = json::parse(jsonStr);
-    for (auto& e : j) {
-      ItemEntry entry;
-      entry.slug = e.value("slug", "");
-      entry.name = e.value("name", "");
-      entry.description = e.value("description", "");
-      entry.allowMultiple = e.value("allow_multiple", true);
-      auto sp = e.value("sprite", json::object());
-      entry.spriteX = sp.value("x", 0);
-      entry.spriteY = sp.value("y", 0);
-      entry.spriteW = sp.value("w", 0);
-      entry.spriteH = sp.value("h", 0);
-      _bySlug[entry.slug] = entry;
-    }
-  } catch (...) {
+  DataDiagnostics diagnostics;
+  loadFromJsonStrict(jsonStr, diagnostics, "<legacy loadFromJson>");
+}
+
+bool ItemRegistry::loadFromJsonStrict(
+  const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+) {
+  json j;
+  if (!parseJsonStrict(jsonStr, sourceName, diagnostics, j)) {
+    return false;
   }
+  if (!j.is_array()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected array"));
+    return false;
+  }
+  if (j.empty()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected non-empty array"));
+    return false;
+  }
+  std::unordered_map<std::string, ItemEntry> bySlug;
+  bool ok = true;
+  size_t i = 0;
+  for (auto& e : j) {
+    std::string where = "$[" + std::to_string(i++) + "]";
+    if (!e.is_object()) {
+      diagnostics.addError(diagAt(sourceName, where, "expected object"));
+      ok = false;
+      continue;
+    }
+    ItemEntry entry{};
+    entry.type = "item";
+    entry.allowMultiple = true;
+    bool entryOk = true;
+    entryOk &= strictString(e, "slug", entry.slug, diagnostics, sourceName, where, true);
+    entryOk &= strictString(e, "name", entry.name, diagnostics, sourceName, where, true);
+    entryOk &=
+      strictString(e, "description", entry.description, diagnostics, sourceName, where, false);
+    entryOk &= strictString(e, "type", entry.type, diagnostics, sourceName, where, false);
+    if (entry.type != "item" && entry.type != "drop") {
+      diagnostics.addError(diagAt(sourceName, where + ".type", "must be 'item' or 'drop'"));
+      entryOk = false;
+    }
+    if (e.contains("allow_multiple")) {
+      if (!e["allow_multiple"].is_boolean()) {
+        diagnostics.addError(diagAt(sourceName, where + ".allow_multiple", "expected boolean"));
+        entryOk = false;
+      } else {
+        entry.allowMultiple = e["allow_multiple"].get<bool>();
+      }
+    }
+    entryOk &= strictSprite(
+      e,
+      entry.spriteX,
+      entry.spriteY,
+      entry.spriteW,
+      entry.spriteH,
+      diagnostics,
+      sourceName,
+      where,
+      true
+    );
+    if (entry.slug.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "must not be empty"));
+      entryOk = false;
+    }
+    if (entry.name.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".name", "must not be empty"));
+      entryOk = false;
+    }
+    if (!entryOk) {
+      ok = false;
+      continue;
+    }
+    if (bySlug.count(entry.slug) != 0) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "duplicate item slug"));
+      ok = false;
+      continue;
+    }
+    bySlug[entry.slug] = entry;
+  }
+  if (!ok) {
+    return false;
+  }
+  _bySlug = std::move(bySlug);
+  return true;
 }
 
 Card ItemRegistry::getItem(const std::string& slug) const {
   auto it = _bySlug.find(slug);
   if (it != _bySlug.end()) {
     const auto& e = it->second;
-    return Card{
-      e.slug, CardType::Item, 0, e.name, e.description, e.spriteX, e.spriteY, e.spriteW, e.spriteH
-    };
+    CardType type = (e.type == "drop") ? CardType::Drop : CardType::Item;
+    return Card{e.slug, type, 0, e.name, e.description, e.spriteX, e.spriteY, e.spriteW, e.spriteH};
   }
   return Card{slug, CardType::Item, 0, slug, "", 0, 0, 0, 0};
 }
@@ -304,28 +634,120 @@ bool ItemRegistry::hasItem(const std::string& slug) const {
   return _bySlug.find(slug) != _bySlug.end();
 }
 
+const ItemEntry* ItemRegistry::entry(const std::string& slug) const {
+  auto it = _bySlug.find(slug);
+  return it == _bySlug.end() ? nullptr : &it->second;
+}
+
 void HeroRegistry::loadFromJson(const std::string& jsonStr) {
-  if (jsonStr.empty())
-    return;
-  try {
-    json j = json::parse(jsonStr);
-    for (auto& e : j) {
-      HeroData hero;
-      hero.slug = e.value("slug", "");
-      hero.name = e.value("name", "");
-      hero.description = e.value("description", "");
-      hero.lifeMax = e.value("life_max", 10);
-      hero.shield = e.value("shield", 0);
-      hero.cost = e.value("cost", 0);
-      hero.locked = e.value("locked", true);
-      hero.startingItems = e.value("starting_items", std::vector<std::string>{});
-      auto sp = e.value("sprite", json::object());
-      hero.spriteX = sp.value("x", 0);
-      hero.spriteY = sp.value("y", 0);
-      _bySlug[hero.slug] = hero;
-    }
-  } catch (...) {
+  DataDiagnostics diagnostics;
+  loadFromJsonStrict(jsonStr, diagnostics, "<legacy loadFromJson>");
+}
+
+bool HeroRegistry::loadFromJsonStrict(
+  const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+) {
+  json j;
+  if (!parseJsonStrict(jsonStr, sourceName, diagnostics, j)) {
+    return false;
   }
+  if (!j.is_array()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected array"));
+    return false;
+  }
+  if (j.empty()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected non-empty array"));
+    return false;
+  }
+  std::unordered_map<std::string, HeroData> bySlug;
+  bool ok = true;
+  size_t i = 0;
+  for (auto& e : j) {
+    std::string where = "$[" + std::to_string(i++) + "]";
+    if (!e.is_object()) {
+      diagnostics.addError(diagAt(sourceName, where, "expected object"));
+      ok = false;
+      continue;
+    }
+    HeroData hero{};
+    long long lifeMax = 10;
+    long long shield = 0;
+    long long cost = 0;
+    bool entryOk = true;
+    entryOk &= strictString(e, "slug", hero.slug, diagnostics, sourceName, where, true);
+    entryOk &= strictString(e, "name", hero.name, diagnostics, sourceName, where, true);
+    entryOk &=
+      strictString(e, "description", hero.description, diagnostics, sourceName, where, false);
+    entryOk &= strictInt(e, "life_max", lifeMax, diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "shield", shield, diagnostics, sourceName, where, false);
+    entryOk &= strictInt(e, "cost", cost, diagnostics, sourceName, where, false);
+    hero.locked = true;
+    if (e.contains("locked")) {
+      if (!e["locked"].is_boolean()) {
+        diagnostics.addError(diagAt(sourceName, where + ".locked", "expected boolean"));
+        entryOk = false;
+      } else {
+        hero.locked = e["locked"].get<bool>();
+      }
+    }
+    if (e.contains("starting_items")) {
+      if (!e["starting_items"].is_array()) {
+        diagnostics.addError(
+          diagAt(sourceName, where + ".starting_items", "expected string array")
+        );
+        entryOk = false;
+      } else {
+        for (const auto& item : e["starting_items"]) {
+          if (!item.is_string()) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".starting_items", "entries must be strings")
+            );
+            entryOk = false;
+            break;
+          }
+          hero.startingItems.push_back(item.get<std::string>());
+        }
+      }
+    }
+    int unusedW = 0;
+    int unusedH = 0;
+    entryOk &= strictSprite(
+      e, hero.spriteX, hero.spriteY, unusedW, unusedH, diagnostics, sourceName, where, false
+    );
+    if (
+      !intInRange(lifeMax, 0, 100000) || !intInRange(shield, 0, 100000) ||
+      !intInRange(cost, 0, 100000000)
+    ) {
+      diagnostics.addError(diagAt(sourceName, where, "numeric field out of range"));
+      entryOk = false;
+    }
+    if (hero.slug.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "must not be empty"));
+      entryOk = false;
+    }
+    if (hero.name.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".name", "must not be empty"));
+      entryOk = false;
+    }
+    if (!entryOk) {
+      ok = false;
+      continue;
+    }
+    hero.lifeMax = static_cast<int>(lifeMax);
+    hero.shield = static_cast<int>(shield);
+    hero.cost = static_cast<int>(cost);
+    if (bySlug.count(hero.slug) != 0) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "duplicate hero slug"));
+      ok = false;
+      continue;
+    }
+    bySlug[hero.slug] = hero;
+  }
+  if (!ok) {
+    return false;
+  }
+  _bySlug = std::move(bySlug);
+  return true;
 }
 
 HeroData HeroRegistry::getHero(const std::string& slug) const {
@@ -360,33 +782,210 @@ bool HeroRegistry::hasHero(const std::string& slug) const {
 }
 
 void LevelRegistry::loadFromJson(const std::string& jsonStr) {
-  if (jsonStr.empty())
-    return;
-  try {
-    json j = json::parse(jsonStr);
-    for (auto& e : j) {
-      LevelData level;
-      level.rows = e.value("rows", 15);
-      level.monsterRate = e.value("monster_rate", 100);
-      level.shieldRate = e.value("shield_rate", 33);
-      level.healRate = e.value("heal_rate", 33);
-      level.goldRate = e.value("gold_rate", 33);
-      level.itemRate = e.value("item_rate", 1);
+  DataDiagnostics diagnostics;
+  loadFromJsonStrict(jsonStr, diagnostics, "<legacy loadFromJson>");
+}
 
-      auto nbCards = e.value("nb_cards_by_row", json::object());
-      for (auto& [k, v] : nbCards.items()) {
-        level.nbCardsByRow[std::stoi(k)] = v.get<int>();
-      }
-
-      auto mVals = e.value("monster_values", json::object());
-      for (auto& [k, v] : mVals.items()) {
-        level.monsterValues[std::stoi(k)] = v.get<int>();
-      }
-
-      _levels.push_back(level);
-    }
-  } catch (...) {
+bool LevelRegistry::loadFromJsonStrict(
+  const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+) {
+  json j;
+  if (!parseJsonStrict(jsonStr, sourceName, diagnostics, j)) {
+    return false;
   }
+  if (!j.is_array() || j.empty()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected non-empty level array"));
+    return false;
+  }
+  std::vector<LevelData> levels;
+  bool ok = true;
+  size_t i = 0;
+  for (auto& e : j) {
+    std::string where = "$[" + std::to_string(i++) + "]";
+    if (!e.is_object()) {
+      diagnostics.addError(diagAt(sourceName, where, "expected object"));
+      ok = false;
+      continue;
+    }
+    LevelData level{};
+    long long rows = 15;
+    long long rates[5] = {100, 33, 33, 33, 1};
+    bool entryOk = true;
+    entryOk &= strictInt(e, "rows", rows, diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "monster_rate", rates[0], diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "shield_rate", rates[1], diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "heal_rate", rates[2], diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "gold_rate", rates[3], diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "item_rate", rates[4], diagnostics, sourceName, where, true);
+
+    long long rateSum = 0;
+    for (long long r : rates) {
+      rateSum += r;
+      if (r < 0 || r > 100000000LL) {
+        diagnostics.addError(diagAt(sourceName, where, "rate out of range [0,100000000]"));
+        entryOk = false;
+      }
+    }
+    if (rateSum <= 0) {
+      diagnostics.addError(diagAt(sourceName, where, "rates must have positive sum"));
+      entryOk = false;
+    }
+    if (!intInRange(rows, 1, 100)) {
+      diagnostics.addError(diagAt(sourceName, where + ".rows", "must be in [1,100]"));
+      entryOk = false;
+    }
+
+    if (!e.contains("nb_cards_by_row")) {
+      diagnostics.addError(
+        diagAt(sourceName, where + ".nb_cards_by_row", "missing required object")
+      );
+      entryOk = false;
+    } else if (e.contains("nb_cards_by_row")) {
+      const auto& nb = e["nb_cards_by_row"];
+      if (!nb.is_object()) {
+        diagnostics.addError(diagAt(sourceName, where + ".nb_cards_by_row", "expected object"));
+        entryOk = false;
+      } else {
+        for (auto& [k, v] : nb.items()) {
+          if (!v.is_number_integer()) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".nb_cards_by_row." + k, "expected integer weight")
+            );
+            entryOk = false;
+            continue;
+          }
+          long long key = 0;
+          if (!parseStrictKey(k, key)) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".nb_cards_by_row", "bad key '" + k + "'")
+            );
+            entryOk = false;
+            continue;
+          }
+          long long weight = v.get<long long>();
+          if (key < 1 || key > 3 || weight < 0 || weight > 100000000LL) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".nb_cards_by_row." + k, "key must be 1..3, weight >= 0")
+            );
+            entryOk = false;
+            continue;
+          }
+          level.nbCardsByRow[static_cast<int>(key)] = static_cast<int>(weight);
+        }
+        long long sum = 0;
+        for (const auto& [k, v] : level.nbCardsByRow) {
+          (void)k;
+          sum += v;
+        }
+        if (
+          !level.nbCardsByRow.empty() &&
+          !(level.nbCardsByRow.count(1) && level.nbCardsByRow.count(2) &&
+            level.nbCardsByRow.count(3))
+        ) {
+          diagnostics.addError(
+            diagAt(sourceName, where + ".nb_cards_by_row", "keys 1, 2 and 3 are all required")
+          );
+          entryOk = false;
+        }
+        if (!level.nbCardsByRow.empty() && sum <= 0) {
+          diagnostics.addError(
+            diagAt(sourceName, where + ".nb_cards_by_row", "weights must have positive sum")
+          );
+          entryOk = false;
+        }
+      }
+    }
+
+    if (!e.contains("monster_values")) {
+      diagnostics.addError(diagAt(sourceName, where + ".monster_values", "missing required array"));
+      entryOk = false;
+    } else if (e.contains("monster_values")) {
+      const auto& mv = e["monster_values"];
+      if (mv.is_array()) {
+        if (mv.empty()) {
+          diagnostics.addError(
+            diagAt(sourceName, where + ".monster_values", "expected non-empty array")
+          );
+          entryOk = false;
+        }
+        for (const auto& entry : mv) {
+          if (!entry.is_number_integer()) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".monster_values", "entries must be integers")
+            );
+            entryOk = false;
+            break;
+          }
+          long long v = entry.get<long long>();
+          if (!intInRange(v, 0, 100000)) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".monster_values", "entry out of range [0,100000]")
+            );
+            entryOk = false;
+            break;
+          }
+          level.monsterValues.push_back(static_cast<int>(v));
+        }
+      } else if (mv.is_object()) {
+        // Legacy object form: ruling is sorted keys as the value list.
+        // No single legacy reading reproduces all six historical levels
+        // (level 4 stored values, the rest stored keys) — compat shim
+        // only; the canonical form is the array above.
+        diagnostics.addWarning(diagAt(
+          sourceName,
+          where + ".monster_values",
+          "legacy object form; sorted keys used — migrate to array"
+        ));
+        if (mv.empty()) {
+          diagnostics.addError(
+            diagAt(sourceName, where + ".monster_values", "expected non-empty object")
+          );
+          entryOk = false;
+        }
+        std::vector<int> keys;
+        for (auto& [k, v] : mv.items()) {
+          if (!v.is_number_integer() || !intInRange(v.get<long long>(), 0, 100000)) {
+            diagnostics.addError(diagAt(
+              sourceName, where + ".monster_values." + k, "legacy value must be int in [0,100000]"
+            ));
+            entryOk = false;
+            continue;
+          }
+          long long keyValue = 0;
+          if (!parseStrictKey(k, keyValue)) {
+            diagnostics.addError(
+              diagAt(sourceName, where + ".monster_values", "bad key '" + k + "'")
+            );
+            entryOk = false;
+            continue;
+          }
+          keys.push_back(static_cast<int>(keyValue));
+        }
+        std::sort(keys.begin(), keys.end());
+        level.monsterValues = keys;
+      } else {
+        diagnostics.addError(diagAt(sourceName, where + ".monster_values", "expected int array"));
+        entryOk = false;
+      }
+    }
+
+    if (!entryOk) {
+      ok = false;
+      continue;
+    }
+    level.rows = static_cast<int>(rows);
+    level.monsterRate = static_cast<int>(rates[0]);
+    level.shieldRate = static_cast<int>(rates[1]);
+    level.healRate = static_cast<int>(rates[2]);
+    level.goldRate = static_cast<int>(rates[3]);
+    level.itemRate = static_cast<int>(rates[4]);
+    levels.push_back(level);
+  }
+  if (!ok || levels.empty()) {
+    return false;
+  }
+  _levels = std::move(levels);
+  return true;
 }
 
 LevelData LevelRegistry::getLevel(int level) const {
@@ -403,25 +1002,94 @@ LevelData LevelRegistry::getLevel(int level) const {
   def.itemRate = 1;
   for (int i = 1; i <= 9; ++i) {
     def.nbCardsByRow[i] = (i == 3) ? 75 : (i == 2) ? 15 : 10;
-    def.monsterValues[i] = 10;
   }
+  def.monsterValues = {1, 2, 3, 4, 5, 6, 7, 8, 9};
   return def;
 }
 
+LevelConfig LevelRegistry::toLevelConfig(int level) const {
+  LevelData data = getLevel(level);
+  LevelConfig config{};
+  config.rows = data.rows;
+  auto weight = [&data](int key, int fallback) {
+    auto it = data.nbCardsByRow.find(key);
+    return it == data.nbCardsByRow.end() ? fallback : it->second;
+  };
+  config.cardsPerRow = {weight(1, 10), weight(2, 15), weight(3, 75)};
+  config.monsterRate = data.monsterRate;
+  config.shieldRate = data.shieldRate;
+  config.healRate = data.healRate;
+  config.goldRate = data.goldRate;
+  config.itemRate = data.itemRate;
+  config.monsterValues = data.monsterValues;
+  return config;
+}
+
 void BiomeRegistry::loadFromJson(const std::string& jsonStr) {
-  if (jsonStr.empty())
-    return;
-  try {
-    json j = json::parse(jsonStr);
-    for (auto& e : j) {
-      BiomeData biome;
-      biome.slug = e.value("slug", "");
-      biome.name = e.value("name", "");
-      biome.level = e.value("level", 1);
-      _bySlug[biome.slug] = biome;
-    }
-  } catch (...) {
+  DataDiagnostics diagnostics;
+  loadFromJsonStrict(jsonStr, diagnostics, "<legacy loadFromJson>");
+}
+
+bool BiomeRegistry::loadFromJsonStrict(
+  const std::string& jsonStr, DataDiagnostics& diagnostics, const std::string& sourceName
+) {
+  json j;
+  if (!parseJsonStrict(jsonStr, sourceName, diagnostics, j)) {
+    return false;
   }
+  if (!j.is_array()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected array"));
+    return false;
+  }
+  if (j.empty()) {
+    diagnostics.addError(diagAt(sourceName, "$", "expected non-empty array"));
+    return false;
+  }
+  std::unordered_map<std::string, BiomeData> bySlug;
+  bool ok = true;
+  size_t i = 0;
+  for (auto& e : j) {
+    std::string where = "$[" + std::to_string(i++) + "]";
+    if (!e.is_object()) {
+      diagnostics.addError(diagAt(sourceName, where, "expected object"));
+      ok = false;
+      continue;
+    }
+    BiomeData biome{};
+    long long level = 1;
+    bool entryOk = true;
+    entryOk &= strictString(e, "slug", biome.slug, diagnostics, sourceName, where, true);
+    entryOk &= strictString(e, "name", biome.name, diagnostics, sourceName, where, true);
+    entryOk &= strictInt(e, "level", level, diagnostics, sourceName, where, true);
+    if (!intInRange(level, 1, 6)) {
+      diagnostics.addError(diagAt(sourceName, where + ".level", "must be in [1,6]"));
+      entryOk = false;
+    }
+    if (biome.slug.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "must not be empty"));
+      entryOk = false;
+    }
+    if (biome.name.empty()) {
+      diagnostics.addError(diagAt(sourceName, where + ".name", "must not be empty"));
+      entryOk = false;
+    }
+    if (!entryOk) {
+      ok = false;
+      continue;
+    }
+    biome.level = static_cast<int>(level);
+    if (bySlug.count(biome.slug) != 0) {
+      diagnostics.addError(diagAt(sourceName, where + ".slug", "duplicate biome slug"));
+      ok = false;
+      continue;
+    }
+    bySlug[biome.slug] = biome;
+  }
+  if (!ok) {
+    return false;
+  }
+  _bySlug = std::move(bySlug);
+  return true;
 }
 
 BiomeData BiomeRegistry::getBiome(const std::string& slug) const {
@@ -448,12 +1116,50 @@ std::vector<std::string> BiomeRegistry::getBiomesForLevel(int level) const {
 
 AllRegistries loadAllRegistries() {
   AllRegistries regs;
-  regs.cards.loadFromJson(readFile(assetPath("assets/data/cards.json")));
-  regs.items.loadFromJson(readFile(assetPath("assets/data/items.json")));
-  regs.heroes.loadFromJson(readFile(assetPath("assets/data/heroes.json")));
-  regs.levels.loadFromJson(readFile(assetPath("assets/data/levels.json")));
-  regs.biomes.loadFromJson(readFile(assetPath("assets/data/biomes.json")));
+  regs.cards.loadFromJsonStrict(
+    readFile(assetPath("assets/data/cards.json")), regs.diagnostics, "assets/data/cards.json"
+  );
+  regs.items.loadFromJsonStrict(
+    readFile(assetPath("assets/data/items.json")), regs.diagnostics, "assets/data/items.json"
+  );
+  regs.heroes.loadFromJsonStrict(
+    readFile(assetPath("assets/data/heroes.json")), regs.diagnostics, "assets/data/heroes.json"
+  );
+  regs.levels.loadFromJsonStrict(
+    readFile(assetPath("assets/data/levels.json")), regs.diagnostics, "assets/data/levels.json"
+  );
+  regs.biomes.loadFromJsonStrict(
+    readFile(assetPath("assets/data/biomes.json")), regs.diagnostics, "assets/data/biomes.json"
+  );
   return regs;
+}
+
+bool loadAllRegistriesStrict(AllRegistries& out, DataDiagnostics& diagnostics) {
+  AllRegistries fresh;
+  DataDiagnostics local;
+  bool ok = true;
+  ok &= fresh.cards.loadFromJsonStrict(
+    readFile(assetPath("assets/data/cards.json")), local, "assets/data/cards.json"
+  );
+  ok &= fresh.items.loadFromJsonStrict(
+    readFile(assetPath("assets/data/items.json")), local, "assets/data/items.json"
+  );
+  ok &= fresh.heroes.loadFromJsonStrict(
+    readFile(assetPath("assets/data/heroes.json")), local, "assets/data/heroes.json"
+  );
+  ok &= fresh.levels.loadFromJsonStrict(
+    readFile(assetPath("assets/data/levels.json")), local, "assets/data/levels.json"
+  );
+  ok &= fresh.biomes.loadFromJsonStrict(
+    readFile(assetPath("assets/data/biomes.json")), local, "assets/data/biomes.json"
+  );
+  diagnostics.merge(local);
+  if (!ok) {
+    return false; // `out` keeps last-good registries untouched
+  }
+  fresh.diagnostics = local;
+  out = std::move(fresh);
+  return true;
 }
 
 void enrichBoard(

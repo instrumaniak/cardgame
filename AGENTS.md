@@ -15,6 +15,11 @@ wrapper preserving these commands. Dependencies (raylib 6.0, nlohmann/json
 - `make run` — Build and run
 - `make test` — Run unit tests (doctest, `build-test/run_tests`)
 - `make format` / `make format-check` — clang-format over `src/**`
+- `make check-data` / `make check-assets` — offline JSON/asset validation gates (T039; see `docs/cardgame-lab.md`)
+- `make profile` — RelWithDebInfo lab build (`build-profile/`)
+- `make sanitize` — ASan/UBSan test run (`build-sanitize/`)
+- `make sim` — headless Monte Carlo balance smoke + paired report (`build-debug-tools/balance_sim`)
+- `make check-shipping` — fail if lab symbols/strings leak into shipping binaries (desktop + Android libs that exist)
 - `make clean` — Remove generated `build*/` + `dist/`
 - `./scripts/build-android-apk.sh [arm64-v8a|armeabi-v7a]` — debug-signed
   APK (see `docs/android.md`; needs JDK 17 via `JAVA_HOME`)
@@ -45,6 +50,8 @@ src/
 ├── render/     # Drawing functions (zero logic)
 ├── data/       # JSON deserialization
 ├── anim/       # Easing and animation
+├── debug/      # Cardgame Lab (CARDGAME_DEBUG_TOOLS only, desktop)
+├── tools/      # Headless balance sim core/CLI (tools builds only)
 └── input/      # Input abstraction
 android/        # AndroidManifest.xml, NativeLoader.java, res/
 scripts/        # build-android-apk.sh

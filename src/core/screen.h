@@ -13,6 +13,11 @@ class ScreenManager;
 
 class Screen {
 protected:
+  // Lab mouse capture (tools builds): when the debug panel owns the
+  // pointer, screens must not start drags/clicks. Always false in
+  // shipping builds (nobody sets it).
+  bool _inputCapturedByLab = false;
+
   ResourceManager* _res = nullptr;
   Layout* _layout = nullptr;
   ScreenManager* _screenManager = nullptr;
@@ -30,6 +35,10 @@ public:
   // on taller/wider displays blend into the screen background (T040).
   virtual Color backgroundColor() const {
     return BLACK;
+  }
+
+  void setInputCapturedByLab(bool captured) {
+    _inputCapturedByLab = captured;
   }
 
   void setResources(ResourceManager* res, Layout* layout, ScreenManager* sm) {
