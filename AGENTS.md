@@ -22,7 +22,12 @@ wrapper preserving these commands. Dependencies (raylib 6.0, nlohmann/json
 - `make check-shipping` — fail if lab symbols/strings leak into shipping binaries (desktop + Android libs that exist)
 - `make clean` — Remove generated `build*/` + `dist/`
 - `./scripts/build-android-apk.sh [arm64-v8a|armeabi-v7a]` — debug-signed
-  APK (see `docs/android.md`; needs JDK 17 via `JAVA_HOME`)
+  APK (see `docs/android.md`; needs JDK 17 — on this machine it is
+  installed at `~/jdks/jdk-17.0.21.1+2`, set `JAVA_HOME` to it or rely on
+  the script's auto-discovery of `~/jdks/jdk-17*`; the system JDK 11 is
+  too old. The script also auto-selects the highest installed NDK /
+  build-tools / CMake and warns on mismatch with the verified defaults
+  in `docs/android.md`)
 
 ## Code Style
 Follow `specs/raylib-cpp/05-coding-style.md`. Key rules:

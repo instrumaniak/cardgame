@@ -23,6 +23,11 @@ constexpr float easeOut(float t) {
 // Bounce effect: defined in anim.cpp (non-trivial)
 float bounce(float t);
 
+// Web UI curve (T044): CSS cubic-bezier(0.165, 0.84, 0.44, 1) — the
+// easeOutQuart used by every web transition/animation timing function.
+// Defined in anim.cpp (requires solving the bezier's x(t) inversion).
+float easeOutQuart(float t);
+
 // Create a card flip effect (0.3s, scale Y 0→1)
 inline VisualEffect createCardFlip(float x, float y) {
   VisualEffect effect;

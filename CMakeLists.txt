@@ -268,6 +268,7 @@ if(CARDGAME_BUILD_TESTS AND NOT ANDROID)
     src/logic/test_combat.cpp
     src/logic/test_easing.cpp
     src/logic/test_fog.cpp
+    src/logic/test_input.cpp
     src/logic/test_integration.cpp
     src/logic/test_items.cpp
     src/logic/test_level_config.cpp

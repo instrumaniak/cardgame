@@ -36,5 +36,19 @@ void drawTextOutlined(
 
 Vector2 measureText(const ResourceManager& res, TextStyle style, const char* text);
 
+// Scaled variants (T044 hero gain feedback: web scales the HP/shield
+// readout to 1.25x). Scale is relative to the style's base font size.
+void drawTextScaled(
+  const ResourceManager& res,
+  TextStyle style,
+  const char* text,
+  float x,
+  float y,
+  Color color,
+  float scale
+);
+Vector2
+measureTextScaled(const ResourceManager& res, TextStyle style, const char* text, float scale);
+
 } // namespace render
 } // namespace game

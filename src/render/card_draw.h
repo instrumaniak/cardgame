@@ -21,6 +21,13 @@ void drawCard(
   const std::vector<Card>& items,
   float opacity = 1.0f
 );
-void drawCardBack(const ResourceManager& res, float x, float y, float w, float h);
+void drawCardBack(
+  const ResourceManager& res, float x, float y, float w, float h, float opacity = 1.0f
+);
+
+// Attacking-monster "!" bubble (T044, web .card .bubble): `animT` is
+// normalized 0..1 over the 0.75s bubble animation; drawn centred at
+// x+w/2, y+15% of `h`.
+void drawMonsterBubble(const ResourceManager& res, float x, float y, float w, float h, float animT);
 
 } // namespace game::render

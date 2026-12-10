@@ -53,6 +53,18 @@ class ScreenManager {
   Screen* _current = nullptr;
   Screen* _next = nullptr;
 
+  // Fade transitions (T044): web .screen transition is opacity 0.5s
+  // out-in. FadeOut freezes the outgoing screen under a coverage
+  // rect; at full cover the swap (+onEnter) happens, then FadeIn
+  // uncovers the incoming screen while it updates.
+  enum class FadePhase { None, FadeOut, FadeIn };
+  FadePhase _fadePhase = FadePhase::None;
+  ScreenID _pending = ScreenID::Home;
+  bool _hasPending = false;
+  float _fadeTimer = 0.0f;
+
+  void performSwitch(ScreenID id);
+
 public:
   void init(ResourceManager& res, Layout& layout);
   void switchTo(ScreenID id);
@@ -62,6 +74,9 @@ public:
   Color currentBackgroundColor() const;
   Screen* getScreen(ScreenID id);
   void setSelectedHero(ScreenID id, const Hero& hero);
+  bool isTransitioning() const {
+    return _fadePhase != FadePhase::None;
+  }
 };
 
 } // namespace game

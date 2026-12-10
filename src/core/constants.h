@@ -62,6 +62,12 @@ constexpr float HOME_GRID_Y = HOME_DROP_Y + DROP_CARD_H + 16.0f;
 // Hero drag-and-drop
 constexpr float HERO_DRAG_SCALE = 1.25f;
 
+// Animation timings (T044, web parity): dropzone acceptance mirrors
+// interact.js `overlap: .3`; screen fades mirror the Vue `screen`
+// transition (0.5s out-in).
+constexpr float DROP_OVERLAP_RATIO = 0.3f;
+constexpr float SCREEN_FADE_DURATION = 0.5f;
+
 // Per-hero/per-monster illustration transforms live in sprite_transforms.h
 // (T041: transcribed from the web build's CSS, incl. horizontal flips).
 

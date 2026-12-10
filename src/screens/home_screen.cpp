@@ -1,6 +1,7 @@
 // src/screens/home_screen.cpp — Home screen implementation
 #include "screens/home_screen.h"
 
+#include "anim/easing.h"
 #include "core/colors.h"
 #include "core/constants.h"
 #include "core/paths.h"
@@ -65,6 +66,9 @@ void HomeScreen::onEnter() {
   _dragging = false;
   _dragSourceIndex = -1;
   _dropSlotHover = false;
+  _releasePhase = ReleasePhase::None;
+  _releaseTimer = 0.0f;
+  _startRequested = false;
 
   buildHeroGrid();
 }
@@ -79,6 +83,30 @@ void HomeScreen::update(float dt) {
   }
 
   _pulseTime += dt;
+
+  // Release animation (T044): ghost tweens to its target over 0.5s;
+  // the run starts only when the snap onto the drop slot completes
+  // (web: ondrop snap + setTimeout 500ms -> new_game).
+  if (_releasePhase != ReleasePhase::None) {
+    _releaseTimer += dt;
+    if (_releaseTimer >= RELEASE_DURATION) {
+      ReleasePhase finished = _releasePhase;
+      _releasePhase = ReleasePhase::None;
+      _releaseTimer = 0.0f;
+      if (
+        finished == ReleasePhase::SnapToDrop && !_startRequested && _dragSourceIndex >= 0 &&
+        _dragSourceIndex < static_cast<int>(_heroes.size())
+      ) {
+        _startRequested = true;
+        _screenManager->setSelectedHero(ScreenID::Game, _heroes[_dragSourceIndex]);
+        _screenManager->switchTo(ScreenID::Game);
+      }
+      if (finished == ReleasePhase::SnapBack) {
+        _dragSourceIndex = -1;
+      }
+    }
+    return;
+  }
 
   Vector2 mousePos = virtualMousePosition(*_layout);
 
@@ -115,8 +143,9 @@ void HomeScreen::draw() {
   render::drawHeroGrid(*_res, _heroes, HOME_GRID_Y, _selectedIndex, _dragSourceIndex);
 
   // Below-grid area (T041): the selected hero's name + description (web
-  // .hero-description), falling back to the T040 discoverability hint when
-  // nothing is selected — the tap-select -> tap-drop flow has no button.
+  // .hero-description), falling back to the drag hint when nothing is
+  // selected — starting is drag-only since T044, so the hint is the
+  // only instruction the screen needs.
   {
     float hintY = HOME_GRID_Y + HERO_GRID_ROWS * (HOME_HERO_CARD_H + HERO_GRID_GAP) + 8.0f;
     if (selectedHeroPtr != nullptr && !selectedHeroPtr->locked) {
@@ -171,7 +200,7 @@ void HomeScreen::draw() {
         start = lineEnd + 1;
       }
     } else {
-      const char* hint = "Drag a hero onto the card, or tap a hero then tap the card";
+      const char* hint = "Drag a hero onto the card";
       Vector2 hintSize = render::measureText(*_res, render::TextStyle::Label, hint);
       float hintX = (DESIGN_WIDTH - hintSize.x) / 2.0f;
       render::drawTextOutlined(
@@ -180,8 +209,14 @@ void HomeScreen::draw() {
     }
   }
 
-  if (_dragging && _dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
-    render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], _dragPosition);
+  if (_dragSourceIndex >= 0 && _dragSourceIndex < static_cast<int>(_heroes.size())) {
+    if (_dragging) {
+      render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], _dragPosition);
+    } else if (_releasePhase != ReleasePhase::None) {
+      float releaseScale = 1.0f;
+      Vector2 releasePos = releasePosition(releaseScale);
+      render::drawDraggedHero(*_res, _heroes[_dragSourceIndex], releasePos, releaseScale);
+    }
   }
 }
 
@@ -259,22 +294,9 @@ void HomeScreen::handleDragStart(Vector2 mousePos) {
     return;
   }
 #endif
-  // Tap-drop-to-start (T040): pressing the drop card with a selected,
-  // unlocked hero starts the run. Checked before the hero loop.
-  {
-    float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
-    Rectangle dropRect = {dropX, HOME_DROP_Y, DROP_CARD_W, DROP_CARD_H};
-    if (CheckCollisionPointRec(mousePos, dropRect)) {
-      if (
-        _selectedIndex >= 0 && _selectedIndex < static_cast<int>(_heroes.size()) &&
-        !_heroes[_selectedIndex].locked
-      ) {
-        _screenManager->setSelectedHero(ScreenID::Game, _heroes[_selectedIndex]);
-        _screenManager->switchTo(ScreenID::Game);
-      }
-      return;
-    }
-  }
+  // Drag-only start (T044 ruling; web parity): pressing the drop card
+  // never starts a run — only releasing a dragged hero over it does.
+  // The tap-select -> tap-drop path from T040 is removed.
 
   float heroGridY = HOME_GRID_Y;
   float startX = HOME_GRID_X;
@@ -334,15 +356,60 @@ void HomeScreen::handleDragStart(Vector2 mousePos) {
   handleClick(mousePos);
 }
 
+namespace {
+
+Rectangle dropSlotRect() {
+  float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
+  return {dropX, HOME_DROP_Y, DROP_CARD_W, DROP_CARD_H};
+}
+
+Vector2 gridCardCenter(int index) {
+  int col = index % HERO_GRID_COLS;
+  int row = index / HERO_GRID_COLS;
+  float cardX = HOME_GRID_X + col * (HOME_HERO_CARD_W + HERO_GRID_GAP);
+  float cardY = HOME_GRID_Y + row * (HOME_HERO_CARD_H + HERO_GRID_GAP);
+  return {cardX + HOME_HERO_CARD_W / 2.0f, cardY + HOME_HERO_CARD_H / 2.0f};
+}
+
+Rectangle draggedHeroRect(Vector2 center) {
+  float w = HOME_HERO_CARD_W * HERO_DRAG_SCALE;
+  float h = HOME_HERO_CARD_H * HERO_DRAG_SCALE;
+  return {center.x - w / 2.0f, center.y - h / 2.0f, w, h};
+}
+
+} // namespace
+
+Vector2 HomeScreen::releasePosition(float& scaleOut) const {
+  float t = _releaseTimer / RELEASE_DURATION;
+  if (t > 1.0f) {
+    t = 1.0f;
+  }
+  float e = anim::easeOutQuart(t);
+  scaleOut = anim::lerp(_releaseFromScale, _releaseToScale, e);
+  return {anim::lerp(_releaseFrom.x, _releaseTo.x, e), anim::lerp(_releaseFrom.y, _releaseTo.y, e)};
+}
+
+void HomeScreen::beginRelease(ReleasePhase phase, Vector2 to, float toScale) {
+  _releasePhase = phase;
+  _releaseTimer = 0.0f;
+  _releaseFrom = _dragPosition;
+  _releaseTo = to;
+  _releaseFromScale = HERO_DRAG_SCALE;
+  _releaseToScale = toScale;
+  _dragging = false;
+  _dropSlotHover = false;
+
+  DragState& ds = getDragState();
+  ds.active = false;
+  ds.sourceIndex = -1;
+}
+
 void HomeScreen::handleDragMove(Vector2 mousePos) {
   _dragPosition = {mousePos.x - _dragOffset.x, mousePos.y - _dragOffset.y};
 
-  // Check if dragging over the drop slot
-  float dropX = (DESIGN_WIDTH - DROP_CARD_W) / 2.0f;
-  Rectangle dropRect = {dropX, HOME_DROP_Y, DROP_CARD_W, DROP_CARD_H};
-
-  Vector2 heroCenter = {_dragPosition.x, _dragPosition.y};
-  _dropSlotHover = CheckCollisionPointRec(heroCenter, dropRect);
+  // Web dropzone overlap (T044): >=30% of the dragged hero over the slot.
+  _dropSlotHover =
+    rectOverlapsEnough(draggedHeroRect(_dragPosition), dropSlotRect(), DROP_OVERLAP_RATIO);
 
   // Mirror to global drag state
   DragState& ds = getDragState();
@@ -350,24 +417,31 @@ void HomeScreen::handleDragMove(Vector2 mousePos) {
 }
 
 void HomeScreen::handleDragEnd(Vector2 /*mousePos*/) {
-  if (_dropSlotHover && _dragSourceIndex >= 0) {
-    // Successful drop — start the game with this hero
+  // Re-evaluate overlap at the release point (not last move's hover).
+  bool overDrop =
+    _dragSourceIndex >= 0 &&
+    rectOverlapsEnough(draggedHeroRect(_dragPosition), dropSlotRect(), DROP_OVERLAP_RATIO);
+
+  if (overDrop) {
+    // Successful drop: snap onto the slot; the run starts when the
+    // 0.5s tween completes (see update()).
     _selectedIndex = _dragSourceIndex;
     if (_res) {
       playSfx(*_res, Sfx::DealCard);
     }
-    _screenManager->setSelectedHero(ScreenID::Game, _heroes[_dragSourceIndex]);
-    _screenManager->switchTo(ScreenID::Game);
+    Rectangle slot = dropSlotRect();
+    Vector2 slotCenter = {slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f};
+    beginRelease(ReleasePhase::SnapToDrop, slotCenter, DROP_CARD_H / HOME_HERO_CARD_H);
+  } else if (_dragSourceIndex >= 0) {
+    // Invalid drop: slide back to the grid home (web back_to_position).
+    beginRelease(ReleasePhase::SnapBack, gridCardCenter(_dragSourceIndex), 1.0f);
+  } else {
+    _dragging = false;
+    _dropSlotHover = false;
+    DragState& ds = getDragState();
+    ds.active = false;
+    ds.sourceIndex = -1;
   }
-
-  // Reset drag state
-  _dragging = false;
-  _dragSourceIndex = -1;
-  _dropSlotHover = false;
-
-  DragState& ds = getDragState();
-  ds.active = false;
-  ds.sourceIndex = -1;
 }
 
 } // namespace game

@@ -269,6 +269,19 @@ The player interacts with the board by dragging the hero card onto a board slot.
   - Played card fades out (death animation, ~0.55s)
   - Card effect resolves via `logic::playCard()`
   - If monster in next row at same column: monster attack animation (~0.96s)
+
+> **T044 animation pass** (web-faithful choreography): drop acceptance
+> is overlap-based (>=30% of the dragged hero over the slot, like
+> interact.js `overlap:.3`) instead of centre-in-rect; releases tween
+> over 0.5s with `easeOutQuart` (CSS cubic-bezier(.165,.84,.44,1)) —
+> onto the played slot on success, back to rest on invalid drops.
+> Turns run through an explicit phase machine (snap → monster
+> wait/lunge with bubble → loot pop → row scroll-down → ready) over a
+> captured pre-play board snapshot; the passive monster's HP/shield
+> readout is deferred until the lunge lands, with hit-bounce/strip
+> feedback. Board generations deal in (staggered cascade) under a
+> level banner that locks input for 1.5s, and screen switches fade
+> out/in (0.5s) via ScreenManager. Home starts are drag-only.
 - Screen protection blocks input during HeroDrop/MonsterAttack transitions
 
 ### Hero Board Position

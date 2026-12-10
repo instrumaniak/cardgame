@@ -16,6 +16,7 @@ Licence review lives in NOTICE; Zepto-Regular.ttf is local-only
 | `assets/audio/win.mp3` | ed1f8e533cdbeb34cd771fb0a9146754d5aa4bc79d1b2804fd28b1aea0004832 |
 | `assets/fonts/PearSoda.ttf` | 468e142ed317d8139386c659cfd8cda44b33d64a470f572143f0a0390263d639 |
 | `assets/img/biome-frame.png` | 7c838055e1569f3e4fbc17c2ba36af0f4de03552dd832d6eb7850c78f6c122f5 |
+| `assets/img/bubble.png` | b565c184f097da950679a8582587fa87513112645a258e8884b5e10c90b7c3f7 |
 | `assets/img/card-back.png` | cde92c1be1f94a249d4be2e83b9fc2ce9de8517a66f53e4c1cf2cb0b100c4538 |
 | `assets/img/card-bg-deco-no-value-dark.png` | 875bd7c182574fb61558e67791a7c9d8a888cdd418c2c856d4c3c62e65bb2b1e |
 | `assets/img/card-bg-deco-no-value.png` | db7d6e58f3b0a2b60ad1ad55479d8e7c48d7a53dfe6e58a386300a69d589b565 |

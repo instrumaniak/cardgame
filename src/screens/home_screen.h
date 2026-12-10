@@ -23,6 +23,22 @@ class HomeScreen : public Screen {
   int _dragSourceIndex = -1;
   bool _dropSlotHover = false;
 
+  // Release animations (T044): after mouse-up the ghost tweens either
+  // onto the drop slot (then the game starts) or back to its grid
+  // home. _dragging is false during these; input is locked.
+  enum class ReleasePhase { None, SnapToDrop, SnapBack };
+  ReleasePhase _releasePhase = ReleasePhase::None;
+  float _releaseTimer = 0.0f;
+  Vector2 _releaseFrom = {0, 0};
+  Vector2 _releaseTo = {0, 0};
+  float _releaseFromScale = 1.0f;
+  float _releaseToScale = 1.0f;
+  bool _startRequested = false;
+  static constexpr float RELEASE_DURATION = 0.5f; // web .hero transition
+
+  Vector2 releasePosition(float& scaleOut) const;
+  void beginRelease(ReleasePhase phase, Vector2 to, float toScale);
+
 public:
   ScreenID id() const override;
   void onEnter() override;

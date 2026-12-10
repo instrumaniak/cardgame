@@ -39,6 +39,10 @@ struct DebugAnimationInfo {
   float attackTimer = 0.0f;
   size_t effectCount = 0;
   Vector2 dragPosition = {0, 0};
+  std::string phase = "Idle";
+  float phaseTimer = 0.0f;
+  bool dealing = false;
+  bool bannerVisible = false;
 };
 #endif // CARDGAME_DEBUG_TOOLS
 
@@ -47,8 +51,6 @@ class GameScreen : public Screen {
   Hero _hero;
   Account _account;
   std::mt19937 _rng;
-  float _delayTimer = 0.0f;
-  bool _isDelaying = false;
   data::AllRegistries _regs;
   LevelConfig _activeConfig{};
   bool _hasActiveConfig = false;
@@ -84,29 +86,103 @@ class GameScreen : public Screen {
   int _hoveredCol = -1;
   bool _hoverValid = false;
 
-  // Snap animation
-  bool _snapping = false;
-  Vector2 _snapStart = {0, 0};
-  Vector2 _snapEnd = {0, 0};
-  float _snapTimer = 0.0f;
-  static constexpr float SNAP_DURATION = 0.2f;
+  // Turn choreography (T044): one phase machine replaces the old
+  // snap/death/delay timers. Logic (playCard) still resolves
+  // synchronously at drop; phases only drive presentation using
+  // pre-play captures. Durations mirror the web timeouts/keyframes:
+  // snap+die overlap (0.5s/0.55s), bubble 0.75s, lunge 0.96s after
+  // the 0.75s bubble, loot pop (0.5s delay + 0.25s) overlapping the
+  // 0.5s row scroll, input ready at scroll end.
+  enum class TurnPhase {
+    Idle,
+    SnapToSlot,
+    MonsterWait,
+    MonsterLunge,
+    LootWait,
+    ScrollDown,
+    SnapBack,
+    EndedHold
+  };
+  TurnPhase _phase = TurnPhase::Idle;
+  float _phaseTimer = 0.0f;
+  static constexpr float SNAP_DURATION = 0.5f;
+  static constexpr float DIE_DURATION = 0.55f;
+  static constexpr float MONSTER_WAIT_DURATION = 0.25f; // to 0.75s from drop
+  static constexpr float MONSTER_LUNGE_DURATION = 0.96f;
+  static constexpr float LOOT_WAIT_DURATION = 0.5f;
+  static constexpr float LOOT_DELAY = 0.5f;
+  static constexpr float LOOT_POP_DURATION = 0.25f;
+  static constexpr float SCROLL_DURATION = 0.5f;
+  static constexpr float SNAPBACK_DURATION = 0.5f;
+  static constexpr float END_HOLD_DURATION = 1.0f;
+  static constexpr float BUBBLE_DURATION = 0.75f;
 
-  // Card death animation
-  bool _cardDying = false;
-  int _dyingRow = -1;
-  int _dyingCol = -1;
+  Vector2 _heroAnimFrom = {0, 0}; // drag position at release
+  Vector2 _heroSlotPos = {0, 0};  // played slot centre
+  int _playedRow = -1;
+  int _playedCol = -1;
+  bool _turnMonsterAttacked = false;
+  bool _chestExitTurn = false;
+
+  // Pre-play snapshot rendered through the turn (board/items/row);
+  // live state takes over at scroll end (positions coincide).
+  std::vector<std::vector<CardSlot>> _snapshotBoard;
+  std::vector<Card> _snapshotItems;
+  int _snapshotRow = 0;
+  bool _hasSnapshot = false;
+
+  // Captured card overlays
   Card _dyingCard;
-  float _deathTimer = 0.0f;
-  static constexpr float DEATH_DURATION = 0.55f;
-
-  // Monster attack animation
-  bool _monsterAttacking = false;
-  int _attackingRow = -1;
-  int _attackingCol = -1;
+  bool _dyingActive = false;
+  float _dieTimer = 0.0f;
   Card _attackingCard;
-  float _attackTimer = 0.0f;
-  static constexpr float ATTACK_DURATION = 0.96f;
-  static constexpr float ATTACK_DELAY = 0.75f;
+  bool _hasAttacking = false;
+  float _bubbleTimer = 0.0f;
+  Card _lootCard;
+  bool _hasLoot = false;
+  bool _lootArmed = false; // timer runs only after the lunge lands
+  float _lootTimer = 0.0f;
+  int _lootRow = -1;
+  int _lootCol = -1;
+
+  // HP/shield display deferral + feedback (T044): when a passive
+  // monster attacks, the readout keeps the played-card-only values
+  // until the lunge lands, then snaps to live with hit feedback.
+  bool _deferDisplay = false;
+  int _displayHp = 0;
+  int _displayShield = 0;
+  float _loseLifeTimer = 10.0f;
+  float _loseShieldTimer = 10.0f;
+  float _gainLifeTimer = 10.0f;
+  float _gainShieldTimer = 10.0f;
+  static constexpr float LOSE_FEEDBACK_WINDOW = 0.96f;
+  static constexpr float HIT_STRIP_DURATION = 0.24f;
+  static constexpr float HIT_BOUNCE_DURATION = 0.25f;
+  static constexpr float GAIN_FEEDBACK_WINDOW = 0.7f;
+
+  // Deal-in cascade + level banner (T044, web init_draw/title):
+  // banner locks input for 1.5s; cards cascade over ~1.45s.
+  bool _dealActive = false;
+  float _dealTimer = 0.0f;
+  int _dealSoundIndex = 0;
+  bool _bannerActive = false;
+  float _bannerTimer = 0.0f;
+  std::string _bannerText;
+  static constexpr float BANNER_LOCK_DURATION = 1.5f;
+  static constexpr float BANNER_TOTAL_DURATION = 2.0f;
+  static constexpr float DEAL_SOUND_INTERVAL = 0.12f;
+
+  bool _endSwitched = false;
+
+  // Gold-coin fly-to-HUD (T044 slice 5; web .gold-animation).
+  struct CoinAnim {
+    Vector2 from = {0, 0};
+    Vector2 to = {0, 0};
+    float timer = 0.0f;
+    float delay = 0.0f;
+  };
+  std::vector<CoinAnim> _coins;
+  static constexpr float COIN_FLY_DURATION = 0.5f;
 
 public:
   ScreenID id() const override;
@@ -130,6 +206,7 @@ public:
   const data::AllRegistries& debugRegistries() const {
     return _regs;
   }
+  std::string debugPhaseName() const;
   const logic::TurnTrace* debugLastTrace() const {
     return _hasLastTrace ? &_lastTrace : nullptr;
   }
@@ -178,10 +255,17 @@ private:
   void handleDragStart(Vector2 mousePos);
   void handleDragMove(Vector2 mousePos);
   void handleDragEnd(Vector2 mousePos);
-  void updateDelay(float dt);
-  void updateSnap(float dt);
-  void updateDeath(float dt);
-  void updateAttack(float dt);
+  int computeDropTarget() const; // best valid col by overlap, or -1
+  void updatePhase(float dt);
+  void finishTurnToIdle();
+  void updatePresentationTimers(float dt);
+  void triggerFeedback(int oldHp, int oldShield, int newHp, int newShield);
+  void startDealIn(const std::string& bannerText);
+  bool inputLocked() const;
+  float rowScrollOffset() const;
+  float dealTimeForDraw() const;
+  Vector2 heroDisplayCenter(float& scaleOut) const;
+  std::string bannerTitleForBoard() const;
   int calculateScore() const;
   float heroBoardX() const;
   float heroBoardY() const;

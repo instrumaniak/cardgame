@@ -349,6 +349,25 @@ tasks:
       - T042
     phase: 6
     critical: false
+  T044:
+    name: Web animation parity (card motion, transitions, deal-in)
+    status: done
+  T045:
+    name: Board card animation smoothness (scroll sync, row fades)
+    status: done
+    depends:
+      - T044
+    phase: 6
+    critical: false
+    depends:
+      - T028
+      - T035
+      - T040
+      - T041
+      - T042
+      - T043
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

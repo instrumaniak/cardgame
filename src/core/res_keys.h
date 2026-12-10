@@ -19,6 +19,9 @@ inline constexpr std::string_view CardBgDecoNoValue = "card-bg-deco-no-value";
 inline constexpr std::string_view BiomeFrame = "biome-frame";
 inline constexpr std::string_view ShieldStat = "shield-stat";
 inline constexpr std::string_view Icons = "icons";
+inline constexpr std::string_view Hit = "hit";       // T044 blood strip
+inline constexpr std::string_view Shards = "shards"; // T044 shield-cross strip
+inline constexpr std::string_view Bubble = "bubble"; // T044 monster bubble
 } // namespace game::TexKeys
 
 namespace game::FntKeys {

@@ -298,9 +298,9 @@ void drawCard(
   }
 }
 
-void drawCardBack(const ResourceManager& res, float x, float y, float w, float h) {
+void drawCardBack(const ResourceManager& res, float x, float y, float w, float h, float opacity) {
   const float sf = w / WEB_CARD_W;
-  DrawRectangleRounded({x, y, w, h}, CARD_ROUNDNESS, CARD_SEGMENTS, Colors::MenuBg);
+  DrawRectangleRounded({x, y, w, h}, CARD_ROUNDNESS, CARD_SEGMENTS, Fade(Colors::MenuBg, opacity));
 
   // Web card-back.png centred at 64px on the 128px-wide card.
   if (res.hasTex(std::string(TexKeys::CardBack))) {
@@ -310,8 +310,43 @@ void drawCardBack(const ResourceManager& res, float x, float y, float w, float h
       0, 0, static_cast<float>(backTex.width), static_cast<float>(backTex.height)
     };
     Rectangle dstRect = {x + (w - backSize) / 2.0f, y + (h - backSize) / 2.0f, backSize, backSize};
-    DrawTexturePro(backTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+    DrawTexturePro(backTex, srcRect, dstRect, {0, 0}, 0.0f, Fade(WHITE, opacity));
   }
+}
+
+void drawMonsterBubble(
+  const ResourceManager& res, float x, float y, float w, float h, float animT
+) {
+  if (!res.hasTex(std::string(TexKeys::Bubble))) {
+    return;
+  }
+  // Web keyframes bubble (0.75s): 0% scale 0/opacity 0, 20% scale 1.5,
+  // 80% scale 1.25/opacity 1, 100% scale 1/opacity 0.
+  float t = animT < 0.0f ? 0.0f : (animT > 1.0f ? 1.0f : animT);
+  float scale = 1.0f;
+  float opacity = 1.0f;
+  if (t < 0.2f) {
+    float k = t / 0.2f;
+    scale = 1.5f * k;
+    opacity = k;
+  } else if (t < 0.8f) {
+    scale = 1.5f - 0.25f * ((t - 0.2f) / 0.6f);
+  } else {
+    float k = (t - 0.8f) / 0.2f;
+    scale = 1.25f - 0.25f * k;
+    opacity = 1.0f - k;
+  }
+  const Texture2D& bubbleTex = res.tex(std::string(TexKeys::Bubble));
+  const float sf = w / WEB_CARD_W;
+  float bubbleSize = 32.0f * sf * scale;
+  float centerX = x + w / 2.0f;
+  float centerY = y + h * 0.15f;
+  // bubble.png is the web 96x32 strip; the bubble glyph is frame 0.
+  Rectangle srcRect = {0, 0, 32, 32};
+  Rectangle dstRect = {
+    centerX - bubbleSize / 2.0f, centerY - bubbleSize / 2.0f, bubbleSize, bubbleSize
+  };
+  DrawTexturePro(bubbleTex, srcRect, dstRect, {0, 0}, 0.0f, Fade(WHITE, opacity));
 }
 
 } // namespace game::render

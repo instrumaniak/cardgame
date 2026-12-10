@@ -87,12 +87,14 @@ void drawDropCard(
   const Hero* selectedHero,
   bool isDragHover
 ) {
+  // Web home_drop_frame pulses only the deco layer (:after scale->.9),
+  // not the whole slot or the filled hero (T044).
   float pulse = 1.0f - 0.1f * fabsf(sinf(pulseTime * 3.14159f / 1.5f));
 
-  float dropW = DROP_CARD_W * pulse;
-  float dropH = DROP_CARD_H * pulse;
+  float dropW = DROP_CARD_W;
+  float dropH = DROP_CARD_H;
   float dropX = (screenWidth - dropW) / 2.0f;
-  float dropY = y + (DROP_CARD_H - dropH) / 2.0f;
+  float dropY = y;
 
   if (selectedHero) {
     // Filled slot shows the full hero card front (web parity, T041).
@@ -105,11 +107,21 @@ void drawDropCard(
       selectedHero->shield
     );
   } else {
-    // Placeholder: dark card with the no-value deco frame (web .home-drop).
+    // Placeholder: dark card with the pulsing no-value deco frame.
     DrawRectangleRounded(
       {dropX, dropY, dropW, dropH}, CARD_ROUNDNESS, CARD_SEGMENTS, Colors::DarkBg
     );
-    drawFullRectTexture(res, TexKeys::CardBgDecoNoValue, dropX, dropY, dropW, dropH, WHITE);
+    float decoW = dropW * pulse;
+    float decoH = dropH * pulse;
+    drawFullRectTexture(
+      res,
+      TexKeys::CardBgDecoNoValue,
+      dropX + (dropW - decoW) / 2.0f,
+      dropY + (dropH - decoH) / 2.0f,
+      decoW,
+      decoH,
+      WHITE
+    );
   }
 
   // Drag-hover highlight (orange overlay, drawn last so it stays visible)
@@ -203,8 +215,7 @@ void drawHeroGrid(
   }
 }
 
-void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position) {
-  float scale = HERO_DRAG_SCALE;
+void drawDraggedHero(const ResourceManager& res, const Hero& hero, Vector2 position, float scale) {
   float drawW = HOME_HERO_CARD_W * scale;
   float drawH = HOME_HERO_CARD_H * scale;
   float drawX = position.x - drawW / 2.0f;

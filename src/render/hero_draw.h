@@ -5,6 +5,8 @@
 #include "core/types.h"
 #include "raylib.h"
 
+#include <string_view>
+
 namespace game::render {
 
 // Full hero card front (T041): cream bg, clipped web-transform illustration,
@@ -19,7 +21,10 @@ void drawHeroCardFront(
   int healthCurrent,
   int healthMax,
   int shield,
-  float opacity = 1.0f
+  float opacity = 1.0f,
+  float statScale = 1.0f,
+  float shieldScale = 1.0f,
+  bool loseLifeTint = false
 );
 
 void drawHeroOnBoard(
@@ -32,7 +37,12 @@ void drawHeroOnBoard(
   bool isDragging,
   int healthCurrent,
   int healthMax,
-  int shield
+  int shield,
+  std::string_view hitStripKey = "",
+  int hitStripFrame = -1,
+  float statScale = 1.0f,
+  float shieldScale = 1.0f,
+  bool loseLifeTint = false
 );
 
 } // namespace game::render

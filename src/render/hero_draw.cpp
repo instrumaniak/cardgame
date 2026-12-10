@@ -36,6 +36,9 @@ void drawFullRectTexture(
 
 } // anonymous namespace
 
+// Web .hero.lose-life .card-front .bg tint (#efc3b2, T044).
+constexpr Color LOSE_LIFE_BG = {239, 195, 178, 255};
+
 void drawHeroCardFront(
   const ResourceManager& res,
   const Hero& hero,
@@ -43,7 +46,10 @@ void drawHeroCardFront(
   int healthCurrent,
   int healthMax,
   int shield,
-  float opacity
+  float opacity,
+  float statScale,
+  float shieldScale,
+  bool loseLifeTint
 ) {
   const float sf = cardRect.width / WEB_HERO_W;
   const float x = cardRect.x;
@@ -54,12 +60,13 @@ void drawHeroCardFront(
   Color tint = WHITE;
   tint.a = static_cast<unsigned char>(opacity * 255.0f);
 
-  // 1. Cream background, inset 3px (web .hero .card-front .bg).
+  // 1. Cream background, inset 3px (web .hero .card-front .bg); the
+  // lose-life class recolors it (T044).
   DrawRectangleRounded(
     {x + 3.0f * sf, y + 3.0f * sf, w - 6.0f * sf, h - 6.0f * sf},
     CARD_ROUNDNESS,
     CARD_SEGMENTS,
-    Fade(Colors::CardFront, opacity)
+    Fade(loseLifeTint ? LOSE_LIFE_BG : Colors::CardFront, opacity)
   );
 
   // 2. Illustration: real per-hero rect (fallback for synthetic heroes),
@@ -125,9 +132,20 @@ void drawHeroCardFront(
   char healthText[32];
   snprintf(healthText, sizeof(healthText), "%d", healthCurrent);
   float healthX = x + 30.0f * sf;
-  drawText(
-    res, TextStyle::CardStat, healthText, healthX, y + 8.0f * sf, Fade(Colors::HealBg, opacity)
-  );
+  {
+    // Gain feedback scales the readout about its centre (T044).
+    Vector2 plainSize = measureText(res, TextStyle::CardStat, healthText);
+    Vector2 scaledSize = measureTextScaled(res, TextStyle::CardStat, healthText, statScale);
+    drawTextScaled(
+      res,
+      TextStyle::CardStat,
+      healthText,
+      healthX + (plainSize.x - scaledSize.x) / 2.0f,
+      y + 8.0f * sf + (plainSize.y - scaledSize.y) / 2.0f,
+      Fade(Colors::HealBg, opacity),
+      statScale
+    );
+  }
 
   char maxText[32];
   snprintf(maxText, sizeof(maxText), "/%d", healthMax);
@@ -157,14 +175,20 @@ void drawHeroCardFront(
     }
     char shieldText[32];
     snprintf(shieldText, sizeof(shieldText), "%d", shield);
-    drawText(
-      res,
-      TextStyle::CardStat,
-      shieldText,
-      shieldX + shieldIcon + 4.0f * sf,
-      shieldY,
-      Fade(Colors::ShieldBg, opacity)
-    );
+    {
+      float shieldTextX = shieldX + shieldIcon + 4.0f * sf;
+      Vector2 plainSize = measureText(res, TextStyle::CardStat, shieldText);
+      Vector2 scaledSize = measureTextScaled(res, TextStyle::CardStat, shieldText, shieldScale);
+      drawTextScaled(
+        res,
+        TextStyle::CardStat,
+        shieldText,
+        shieldTextX + (plainSize.x - scaledSize.x) / 2.0f,
+        shieldY + (plainSize.y - scaledSize.y) / 2.0f,
+        Fade(Colors::ShieldBg, opacity),
+        shieldScale
+      );
+    }
   }
 }
 
@@ -178,7 +202,12 @@ void drawHeroOnBoard(
   bool isDragging,
   int healthCurrent,
   int healthMax,
-  int shield
+  int shield,
+  std::string_view hitStripKey,
+  int hitStripFrame,
+  float statScale,
+  float shieldScale,
+  bool loseLifeTint
 ) {
   float cardW = static_cast<float>(BOARD_CARD_WIDTH);
   float cardH = static_cast<float>(BOARD_CARD_HEIGHT);
@@ -205,7 +234,29 @@ void drawHeroOnBoard(
     );
   }
 
-  drawHeroCardFront(res, hero, {drawX, drawY, drawW, drawH}, healthCurrent, healthMax, shield);
+  drawHeroCardFront(
+    res,
+    hero,
+    {drawX, drawY, drawW, drawH},
+    healthCurrent,
+    healthMax,
+    shield,
+    1.0f,
+    statScale,
+    shieldScale,
+    loseLifeTint
+  );
+
+  // Hit splash strip (T044): 10-frame 640x64 strip over the hero
+  // centre, displayed at 256 web px (2x card width) like the web
+  // .hero .animation container.
+  if (hitStripFrame >= 0 && !hitStripKey.empty() && res.hasTex(std::string(hitStripKey))) {
+    const Texture2D& stripTex = res.tex(std::string(hitStripKey));
+    float stripSize = 256.0f * (drawW / WEB_HERO_W);
+    Rectangle srcRect = {static_cast<float>(hitStripFrame) * 64.0f, 0, 64, 64};
+    Rectangle dstRect = {x - stripSize / 2.0f, y - stripSize / 2.0f, stripSize, stripSize};
+    DrawTexturePro(stripTex, srcRect, dstRect, {0, 0}, 0.0f, WHITE);
+  }
 }
 
 } // namespace game::render

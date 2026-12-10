@@ -17,7 +17,10 @@ void drawBoard(
   const std::vector<Card>& items,
   int hoveredCol = -1,
   bool hoverValid = false,
-  bool revealHidden = false // T039 debug tools only; shipping passes false
+  bool revealHidden = false,   // T039 debug tools only; shipping passes false
+  float rowOffsetY = 0.0f,     // T044 row-scroll offset (0 at rest)
+  float dealTime = -1.0f,      // T044 seconds since board dealt; <0 = no deal-in
+  float scrollProgress = -1.0f // T045 0..1 during row scroll; <0 = not scrolling
 );
 
 } // namespace game::render

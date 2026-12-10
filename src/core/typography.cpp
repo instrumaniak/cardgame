@@ -93,4 +93,31 @@ Vector2 measureText(const ResourceManager& res, TextStyle style, const char* tex
   return MeasureTextEx(font, text, def.fontSize, 0.0f);
 }
 
+void drawTextScaled(
+  const ResourceManager& res,
+  TextStyle style,
+  const char* text,
+  float x,
+  float y,
+  Color color,
+  float scale
+) {
+  StyleDef def = getStyleDef(style);
+  if (!res.hasFnt(std::string(def.fontKey))) {
+    return;
+  }
+  const Font& font = res.fnt(std::string(def.fontKey));
+  DrawTextEx(font, text, {x, y}, def.fontSize * scale, 0.0f, color);
+}
+
+Vector2
+measureTextScaled(const ResourceManager& res, TextStyle style, const char* text, float scale) {
+  StyleDef def = getStyleDef(style);
+  if (!res.hasFnt(std::string(def.fontKey))) {
+    return {0.0f, 0.0f};
+  }
+  const Font& font = res.fnt(std::string(def.fontKey));
+  return MeasureTextEx(font, text, def.fontSize * scale, 0.0f);
+}
+
 } // namespace game::render

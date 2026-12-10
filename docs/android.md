@@ -158,6 +158,12 @@ build first (`adb uninstall`) — never clear user data blindly.
 > arm64-v8a shares the same code/assets and is packaging/ELF-verified;
 > no arm64 device was available for a runtime pass.
 >
+> **T044/T045 (2026-12-10) re-verified on the same Galaxy A10**:
+> animation/QA pass on device — home drag-snap + screen fade +
+> banner deal-in, board drag with passive-monster hit
+> feedback and row scroll, back Game→Home→clean exit, save (56 gold)
+> preserved across reinstall (`adb install -r`) and relaunch.
+>
 > **T040 (2026-12-10) superseded the landscape lock with portrait** and
 > re-verified on the same Galaxy A10 (Android 11, <600dp phone): portrait
 > lock under forced rotation, tap-select/tap-drop and drag flows, hero at
