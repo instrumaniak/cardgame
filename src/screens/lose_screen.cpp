@@ -33,7 +33,7 @@ void LoseScreen::onEnter() {
     }
   }
 
-  _primaryBtn.text = "Play Again";
+  _primaryBtn.text = "Try Again";
   _primaryBtn.hovered = false;
   _mainMenuBtn.text = "Main Menu";
   _mainMenuBtn.hovered = false;

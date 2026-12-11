@@ -44,7 +44,7 @@ cardgame-raylib/
 ├── README.md
 ├── assets/
 │   ├── audio/          # 8 WAV sound effects (converted from MP3)
-│   ├── fonts/          # 2 TTF fonts (PearSoda, Zepto)
+│   ├── fonts/          # 2 OFL TTF fonts (Alegreya Regular/Bold; T047)
 │   ├── img/            # All images
 │   │   ├── cards.png   # Main sprite sheet (all card/hero/monster illustrations)
 │   │   ├── icons.png   # Icon sprite sheet (hearts, coins, arrows)

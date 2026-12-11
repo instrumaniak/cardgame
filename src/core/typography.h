@@ -10,13 +10,13 @@ class ResourceManager;
 namespace render {
 
 enum class TextStyle {
-  Title,     // PearSoda 64px — end-game titles
-  HomeTitle, // Zepto 32px — home screen title
-  Heading,   // Zepto 24px — subtitles, section headers
-  Body,      // Zepto 16px — default text
-  CardStat,  // PearSoda 32px — card values, hero stats
-  CardName,  // PearSoda 20px — board card names (T041, web .card .name)
-  Label,     // Zepto 12px — small UI text
+  Title,     // Alegreya Bold 64px — end-game titles
+  HomeTitle, // Alegreya Bold 36px — home screen title
+  Heading,   // Alegreya Bold 24px — subtitles, section headers
+  Body,      // Alegreya Regular 18px — default text
+  CardStat,  // Alegreya Bold 32px — card values, hero stats
+  CardName,  // Alegreya Bold 18px — board card names (T041, web .card .name)
+  Label,     // Alegreya Bold 14px — small UI text
 };
 
 void drawText(

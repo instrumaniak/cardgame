@@ -18,21 +18,21 @@ struct StyleDef {
 StyleDef getStyleDef(TextStyle style) {
   switch (style) {
   case TextStyle::Title:
-    return {FntKeys::PearSoda, 64.0f};
+    return {FntKeys::AlegreyaBold, 64.0f};
   case TextStyle::HomeTitle:
-    return {FntKeys::Zepto, 32.0f};
+    return {FntKeys::AlegreyaBold, 36.0f};
   case TextStyle::Heading:
-    return {FntKeys::Zepto, 24.0f};
+    return {FntKeys::AlegreyaBold, 24.0f};
   case TextStyle::Body:
-    return {FntKeys::Zepto, 16.0f};
+    return {FntKeys::AlegreyaRegular, 18.0f};
   case TextStyle::CardStat:
-    return {FntKeys::PearSoda, 32.0f};
+    return {FntKeys::AlegreyaBold, 32.0f};
   case TextStyle::CardName:
-    return {FntKeys::PearSoda, 20.0f};
+    return {FntKeys::AlegreyaBold, 18.0f};
   case TextStyle::Label:
-    return {FntKeys::Zepto, 12.0f};
+    return {FntKeys::AlegreyaBold, 14.0f};
   }
-  return {FntKeys::Zepto, 16.0f};
+  return {FntKeys::AlegreyaRegular, 18.0f};
 }
 
 } // anonymous namespace

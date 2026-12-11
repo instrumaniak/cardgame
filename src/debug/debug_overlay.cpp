@@ -249,7 +249,7 @@ void DebugOverlay::draw(
   DrawRectangleRec(panel, Fade(BLACK, 0.82f));
   DrawRectangleLinesEx(panel, 2.0f, GOLD);
 
-  Font font = res.fnt(std::string(FntKeys::PearSoda));
+  Font font = res.fnt(std::string(FntKeys::AlegreyaRegular));
   if (font.glyphCount <= 0) {
     font = GetFontDefault();
   }

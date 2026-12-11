@@ -5,6 +5,11 @@ namespace game {
 
 void Layout::init() {
   renderTexture = LoadRenderTexture(DESIGN_WIDTH, DESIGN_HEIGHT);
+  // Bilinear presentation (T047 readability pass): the 540x960 texture is
+  // drawn at non-integer scales on most devices, where NEAREST sampling
+  // drops/duplicates text pixels unevenly and small text goes soft.
+  // Bilinear trades a slight sprite softening at upscale for clean text.
+  SetTextureFilter(renderTexture.texture, TEXTURE_FILTER_BILINEAR);
   dstRect.x = 0;
   dstRect.y = 0;
   dstRect.width = 0;

@@ -58,6 +58,12 @@ EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED. Full text ships with the
 pinned tarball fetched only under CARDGAME_TRACY=ON (desktop lab
 profiling client; never in shipping desktop/Android binaries).
 
+Alegreya Regular & Bold — Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya) (SIL OFL 1.1)
+-------------------------------------------------------------------------------------------------------------------------------------
+Modified Versions (subsetted statics; see NOTICE and
+assets/fonts/OFL-Alegreya.txt for the full licence text, which ships
+alongside the fonts in the APK).
+
 Android NDK runtime (libc++, native_app_glue)
 ----------------------------------------------
 Apache License 2.0 with LLVM exceptions (libc++) / Apache-2.0

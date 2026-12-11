@@ -3,29 +3,47 @@ Drop the Volunteer — third-party notices
 
 Code in this repository is published under an all-rights-reserved
 placeholder (see LICENSE) — the project license has not been decided yet.
-Bundled game assets (assets/img, assets/fonts, assets/data) were
-supplied with the recreation-for-study source tree. Audio is not a
+Bundled game assets (assets/img, assets/data) were supplied with the
+recreation-for-study source tree; assets/fonts are tracked OFL
+replacements (T047, see below). Audio is not a
 bundled asset: all eight sound effects are first-party code
 synthesized at load time (src/logic/sfx_synth.cpp, T046), so they
 fall under the all-rights-reserved placeholder above and carry no
 third-party provenance.
 Licence status by asset:
 
-- assets/fonts/Zepto-Regular.ttf — the font file itself embeds:
-  "Copyright (c) 2009 Domenico Mazza. Do not redistribute or modify any
-  components of this font." That term prohibits redistribution as-is:
-  replace this font or obtain the author's permission before sharing any
-  build (including APKs) that bundles it. Local study builds only until then.
-- assets/fonts/PearSoda.ttf — no licence/author notice found embedded in
-  the file (foundry "2ttf"); treat redistribution rights as unverified.
+- assets/fonts/Alegreya-Regular.ttf, Alegreya-Bold.ttf — SIL Open Font
+  License 1.1; full copyright + licence text ships in
+  assets/fonts/OFL-Alegreya.txt (Copyright 2011 The Alegreya Project
+  Authors). These files are Modified Versions (OFL Condition 3):
+  static TTFs obtained from the Google Fonts CSS2 API (versioned
+  fonts.gstatic.com TTFs fetched 2026-12-11; per-file URLs, versions
+  and sha256 pins are recorded in specs/tasks/T047-typography-fonts.md),
+  then subsetted offline with fontTools 4.65.0 pyftsubset
+  (--no-hinting --desubroutinize --name-IDs='*') to U+0020-007E,
+  U+00A0-00FF, U+0100-017F plus
+  U+2013/2014/2018/2019/201C/201D/2022/2026/20AC. The upstream OFL text
+  declares no Reserved Font Name, so this modification is permitted. The
+  fonts remain under OFL 1.1 and are carved out of the project
+  all-rights-reserved LICENSE placeholder (OFL Condition 5):
+  redistributing this project does not relicense them. Font and author
+  names appear in factual credits only and imply no endorsement of this
+  project (OFL Condition 4). The previous pixel fonts were removed in
+  T047: PearSoda.ttf (redistribution rights unverified) and
+  Zepto-Regular.ttf (embedded "Do not redistribute or modify", local
+  study only) — do not reintroduce them. An earlier T047 iteration
+  pairing Cinzel/Fredoka/Alegreya Sans (also OFL) was replaced by this
+  single-family Alegreya set at user direction (2026-12-11).
 - Images and JSON data — no licences embedded; supplied with the
   recreation tree. Treat redistribution rights as unverified.
 - Audio — first-party synthesized code (see above); no third-party
   audio is shipped or decoded.
 
 Do not redistribute or publish a production build until you have verified
-redistribution rights for every bundled image, font, and JSON data
-file with the rights holders. Original game:
+redistribution rights for every bundled image and JSON data file with
+the rights holders. The OFL fonts above are cleared for redistribution
+under their licence, but fonts cleared is not build cleared: image and
+data redistribution rights remain unverified. Original game:
 https://twotinydice.itch.io/forward
 
 Third-party software (see THIRD_PARTY_LICENSES for full texts):

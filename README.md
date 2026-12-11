@@ -69,8 +69,9 @@ assets
 │   ├── items.json
 │   └── levels.json
 ├── fonts
-│   ├── PearSoda.ttf
-│   └── Zepto-Regular.ttf
+│   ├── Alegreya-Bold.ttf
+│   ├── Alegreya-Regular.ttf
+│   └── OFL-Alegreya.txt
 └── img
     ├── biome-frame.png
     ├── bubble.png

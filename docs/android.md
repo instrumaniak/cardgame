@@ -188,10 +188,10 @@ never committed). Production would additionally require: an external release
 keystore with secure backup, monotonic `versionCode`, `debuggable=false`
 (the checked-in manifest default), ProGuard/R8 + lint decisions, Play
 target-SDK policy re-verification, and — blocking — asset redistribution
-rights: `assets/fonts/Zepto-Regular.ttf` embeds "Do not redistribute or
-modify" (© 2009 Domenico Mazza), so it must be replaced or permission
-obtained before sharing any build; PearSoda and other file assets are
-likewise unverified (see `NOTICE`). Audio needs no clearance: it is
+rights: the T047 OFL fonts in `assets/fonts/` are cleared for
+redistribution under SIL OFL 1.1 (full texts ship in the APK), but
+image/data assets remain unverified (see `NOTICE`) — fonts cleared is
+not build cleared. Audio needs no clearance: it is
 first-party synthesized code (T046). None of the file-asset caveats are
 claimed resolved here.
 

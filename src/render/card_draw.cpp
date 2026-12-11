@@ -240,11 +240,11 @@ void drawCard(
     EndScissorMode();
   }
 
-  // 5. Name: centred below the icon (web top: calc(50% + 32px)), PearSoda ink.
+  // 5. Name: centred below the icon (web top: calc(50% + 32px)), ink.
   if (hasName(card.cardType) && !card.name.empty()) {
     float maxWidth = w - 32.0f * sf; // web left/right 16px
     float nameY = y + h / 2.0f + 32.0f * sf;
-    float lineHeight = 22.0f * sf + 2.0f;
+    float lineHeight = 19.0f * sf + 2.0f;
     Color ink = (card.cardType == CardType::Item || card.cardType == CardType::Drop)
                   ? Fade(Colors::BodyGold, opacity)
                   : Fade(Colors::CardText, opacity);

@@ -374,6 +374,12 @@ tasks:
     depends: ~
     phase: 6
     critical: false
+  T047:
+    name: typography & fonts
+    status: done
+    depends: ~
+    phase: 6
+    critical: false
 phases:
   0: Scaffolding
   1: Foundation Types

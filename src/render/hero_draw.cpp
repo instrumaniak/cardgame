@@ -111,7 +111,7 @@ void drawHeroCardFront(
   // 3. Hero frame overlay (web draws it over the illustration).
   drawFullRectTexture(res, TexKeys::HeroFrame, cardRect, tint);
 
-  // 4. HP readout: heart icon + red current (PearSoda) + raised grey /max.
+  // 4. HP readout: heart icon + red current + raised grey /max.
   float heartX = x + 12.0f * sf;
   float heartY = y + 13.0f * sf;
   float heartSize = 14.0f * sf;

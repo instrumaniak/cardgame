@@ -25,6 +25,6 @@ inline constexpr std::string_view Bubble = "bubble"; // T044 monster bubble
 } // namespace game::TexKeys
 
 namespace game::FntKeys {
-inline constexpr std::string_view PearSoda = "PearSoda";
-inline constexpr std::string_view Zepto = "Zepto-Regular";
+inline constexpr std::string_view AlegreyaRegular = "Alegreya-Regular";
+inline constexpr std::string_view AlegreyaBold = "Alegreya-Bold";
 } // namespace game::FntKeys

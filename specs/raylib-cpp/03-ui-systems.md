@@ -25,23 +25,27 @@ Implement all drawing functions: HOME screen (hero selection), GAME screen (boar
 
 All text rendering goes through a centralized typography system. No raw `DrawText()` or `DrawTextEx()` calls in render code — use `render::drawText()` and `render::measureText()` instead. This matches the original game's CSS where fonts and sizes are defined once and inherited.
 
-### Font Assignment (matches original game CSS)
+### Font Assignment (T047 single family, SIL OFL 1.1 subsetted statics)
 
 | Font | Role | Source |
 |------|------|--------|
-| PearSoda | Display/decorative: card stats, hero names, end-game titles | `assets/fonts/PearSoda.ttf` |
-| Zepto-Regular | Body/UI: all other text (labels, descriptions, buttons) | `assets/fonts/Zepto-Regular.ttf` |
+| Alegreya Regular | Body/reading text | `assets/fonts/Alegreya-Regular.ttf` |
+| Alegreya Bold | Titles, headings, card names/stats, labels | `assets/fonts/Alegreya-Bold.ttf` |
+
+Atlas sizes are supersampled (Regular 64px, Bold 128px) with mipmaps +
+trilinear filtering so small text stays sharp when minified.
 
 ### Text Styles
 
 | TextStyle | Font | Size | Use Cases |
 |-----------|------|------|-----------|
-| `Title` | PearSoda | 64px | End-game titles ("Victory!", "Defeat") |
-| `Heading` | Zepto | 24px | Subtitles, section headers, unlock button text |
-| `Body` | Zepto | 16px | Default text, descriptions, hero name, tooltips |
-| `CardStat` | PearSoda | 32px | Card values (HP, shield, damage), hero stats |
-| `CardName` | PearSoda | 20px | Board card names (T041) |
-| `Label` | Zepto | 12px | Small UI text, inventory labels, effect text |
+| `Title` | Alegreya Bold | 64px | End-game titles ("Victory!", "Defeat") |
+| `HomeTitle` | Alegreya Bold | 36px | Home screen title |
+| `Heading` | Alegreya Bold | 24px | Subtitles, section headers, unlock button text |
+| `Body` | Alegreya Regular | 18px | Default text, descriptions, hero name, tooltips |
+| `CardStat` | Alegreya Bold | 32px | Card values (HP, shield, damage), hero stats |
+| `CardName` | Alegreya Bold | 18px | Board card names (T041) |
+| `Label` | Alegreya Bold | 14px | Small UI text, inventory labels, effect text |
 
 ### API
 
@@ -54,11 +58,13 @@ All text rendering goes through a centralized typography system. No raw `DrawTex
 namespace game::render {
 
 enum class TextStyle {
-  Title,     // PearSoda 64px — end-game titles
-  Heading,   // Zepto 24px — subtitles, section headers
-  Body,      // Zepto 16px — default text
-  CardStat,  // PearSoda 32px — card values, hero stats
-  Label,     // Zepto 12px — small UI text
+  Title,     // Alegreya Bold 64px — end-game titles
+  HomeTitle, // Alegreya Bold 36px — home screen title
+  Heading,   // Alegreya Bold 24px — subtitles, section headers
+  Body,      // Alegreya Regular 18px — default text
+  CardStat,  // Alegreya Bold 32px — card values, hero stats
+  CardName,  // Alegreya Bold 18px — board card names (T041)
+  Label,     // Alegreya Bold 14px — small UI text
 };
 
 void drawText(const ResourceManager& res, TextStyle style,
@@ -114,7 +120,7 @@ frame PNG; illustration from cards.png clipped to the inset-3px box
 using the web CSS transform for that card (icons scale 2 centred,
 monsters scale 1 with per-monster overrides in
 `core/sprite_transforms.h`, biome/end get the inner biome-frame);
-PearSoda name centred below the icon (none for monster/end); and the
+Alegreya name centred below the icon (none for monster/end); and the
 top-left value badge (34x32) showing the modifier-adjusted value
 (`logic::getCardDisplayValue`) with a cream-backed up/down arrow when
 an item modifies it. Face-down: dark rounded card with the centred
@@ -241,7 +247,7 @@ void drawGoldDisplay(const ResourceManager& res, int gold);
 
 ### HOME Screen Layout
 
-- Title "Drop the Volunteer" centered, big (logo image or PearSoda Title style)
+- Title "Drop the Volunteer" centered, big (logo image or Alegreya HomeTitle style)
 - 4 hero cards (account roster) in 2 rows × 2 columns grid
   - Each shows hero art, name inside the card bottom, stats (HP, shield)
   - Locked heroes show lock icon + cost

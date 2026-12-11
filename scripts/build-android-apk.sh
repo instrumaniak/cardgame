@@ -297,16 +297,35 @@ mkdir -p -- \
 # missing directory exits non-zero, which pipefail would turn fatal).
 grep -oE '"assets/(img|fonts)/[^"]+"' "$REPO_ROOT/src/core/resource.cpp" \
   | tr -d '"' | sort -u > "$WORK_ROOT/listed-assets.txt"
-find "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/fonts" \
-  -type f -printf 'assets/%P\n' | sort > "$WORK_ROOT/ondisk-assets.txt"
-# ondisk paths need the category dir; rebuild precisely:
+# Fonts are compared TTF-only against the manifest (T047): the
+# OFL-*.txt licence texts in assets/fonts/ are not in the Android
+# manifest, but still stage into the APK via the blanket
+# `cp -R assets/.` below. Both finds are flat (-maxdepth 1, %f) so a
+# nested .ttf cannot mask a missing top-level font.
 {
   find "$REPO_ROOT/assets/img" -type f -printf 'assets/img/%f\n'
-  find "$REPO_ROOT/assets/fonts" -type f -printf 'assets/fonts/%f\n'
+  find "$REPO_ROOT/assets/fonts" -maxdepth 1 -type f -name '*.ttf' -printf 'assets/fonts/%f\n'
 } | sort > "$WORK_ROOT/ondisk-assets.txt"
 if ! diff -u "$WORK_ROOT/listed-assets.txt" "$WORK_ROOT/ondisk-assets.txt" > "$WORK_ROOT/assets-diff.txt"; then
   cat "$WORK_ROOT/assets-diff.txt" >&2
   die "resource.cpp Android manifest does not match shipped assets"
+fi
+# Exact fonts-dir allowlist (T047): manifest TTFs + the OFL text,
+# nothing else and nothing missing. Anything stray here would otherwise
+# be staged into the APK by the blanket copy below, and a missing OFL
+# text would silently drop a licence from the package. (Mirrors the
+# check_assets.py EXPECTED_FONTS policy; keep the two in sync.)
+grep '^assets/fonts/' "$WORK_ROOT/listed-assets.txt" | sort -u \
+  > "$WORK_ROOT/fonts-expected.txt"
+printf '%s\n' \
+  "assets/fonts/OFL-Alegreya.txt" >> "$WORK_ROOT/fonts-expected.txt"
+sort -u -o "$WORK_ROOT/fonts-expected.txt" "$WORK_ROOT/fonts-expected.txt"
+find "$REPO_ROOT/assets/fonts" -mindepth 1 -printf 'assets/fonts/%P\n' | sort \
+  > "$WORK_ROOT/fonts-ondisk.txt"
+if ! diff -u "$WORK_ROOT/fonts-expected.txt" "$WORK_ROOT/fonts-ondisk.txt" \
+  > "$WORK_ROOT/fonts-allowlist-diff.txt"; then
+  cat "$WORK_ROOT/fonts-allowlist-diff.txt" >&2
+  die "assets/fonts/ must contain exactly the manifest TTFs + OFL licence texts"
 fi
 for asset_dir in "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/fonts"; do
   check_duplicate_stems "$asset_dir"

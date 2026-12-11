@@ -154,10 +154,14 @@ instead of the old silent `catch (...) {}`.
 Asset tracking/licence (prerequisite resolved): binary assets are
 tracked in plain git; `ASSETS.md` is the sha256 freeze regenerated
 with `check_assets.py --freeze`; `NOTICE` carries the licence inventory.
-**Zepto-Regular.ttf must never enter git history** (no-redistribution
-licence): `.gitignore` excludes exactly that file and `check-assets`
-fails if it is ever tracked. Replace it with a redistributable font or
-obtain permission before any public redistribution. Any new
+Fonts are tracked OFL statics (T047): the two subsetted Alegreya TTFs
+plus their `OFL-Alegreya.txt` licence text in `assets/fonts/` are committed to
+git, and `check-assets` fails if any of them is untracked, if a stray
+file appears in that directory, or if a `FntKeys` value does not
+resolve to a tracked font in both manifests. (The previous pixel
+fonts PearSoda/Zepto were removed in T047 for licence reasons; the
+`.gitignore` contents rule still ignores any other file dropped into
+`assets/fonts/`.) Any new
 img/font file must also be added to the Android manifest arrays in
 `src/core/resource.cpp` or `check-assets` (and APK packaging) will fail.
 Audio is exempt from the freeze (T046): the eight SFX are synthesized
