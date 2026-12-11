@@ -6,14 +6,6 @@ Licence review lives in NOTICE; Zepto-Regular.ttf is local-only
 
 | File | sha256 |
 |---|---|
-| `assets/audio/chest.mp3` | 74e730be12a64d5412a85007d48d963dfbe269828684b48c74f83704b55648fd |
-| `assets/audio/coins.mp3` | f2c59fe379ac65eb576dc2c3eb4950f103b5307830aaf77d2e108bb0499a99a6 |
-| `assets/audio/deal-card.mp3` | 185282dd1eae614a410e605bc79559087cc322dfd21dacd1d45803dff5852a38 |
-| `assets/audio/equip.mp3` | 5916c6b5d40500d12332f3b8d3196ec089938704bbe66743822716da8ee0601f |
-| `assets/audio/hit.mp3` | a5bf389a820ebb15748e4e2e9004286d2078f736ebd8a90fbe48f841582f52d1 |
-| `assets/audio/lose.mp3` | 983fa0ddae599aa9ce9a18d9a6a5cbff1b0430a8a642a1e725dc49e75bd69a89 |
-| `assets/audio/shield.mp3` | 4a8b42194567fd85c68bdaea1a207e1cafa531473cc8775fe0da5b7b67bc92ad |
-| `assets/audio/win.mp3` | ed1f8e533cdbeb34cd771fb0a9146754d5aa4bc79d1b2804fd28b1aea0004832 |
 | `assets/fonts/PearSoda.ttf` | 468e142ed317d8139386c659cfd8cda44b33d64a470f572143f0a0390263d639 |
 | `assets/img/biome-frame.png` | 7c838055e1569f3e4fbc17c2ba36af0f4de03552dd832d6eb7850c78f6c122f5 |
 | `assets/img/bubble.png` | b565c184f097da950679a8582587fa87513112645a258e8884b5e10c90b7c3f7 |

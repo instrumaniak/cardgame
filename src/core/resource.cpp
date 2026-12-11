@@ -3,10 +3,13 @@
 #include "core/resource.h"
 
 #include "core/paths.h"
+#include "logic/sfx_synth.h"
 #include "raylib.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 
 namespace game {
@@ -43,6 +46,45 @@ bool validFont(const Font& font) {
 
 bool validSound(const Sound& snd) {
   return snd.stream.buffer != nullptr && snd.frameCount > 0;
+}
+
+// Synthesizes one stem and converts it to a raylib Sound via
+// LoadSoundFromWave (T046). The Wave buffer must be malloc-owned
+// (raylib's Wave ownership is malloc/free — the one sanctioned use of
+// malloc here) and is freed with UnloadWave immediately after the
+// call, which copies/converts it into the device-format Sound.
+// Precondition: InitAudioDevice() has run (see the file header),
+// because the conversion targets the audio device format.
+Sound loadSynthesizedSound(const std::string& stem) {
+  const std::vector<std::int16_t> pcm = logic::synthesizeSfx(stem);
+  if (pcm.empty()) {
+    return Sound{};
+  }
+  void* data = std::malloc(pcm.size() * sizeof(std::int16_t));
+  if (data == nullptr) {
+    return Sound{};
+  }
+  std::memcpy(data, pcm.data(), pcm.size() * sizeof(std::int16_t));
+  // Positional init in raylib's declaration order (frameCount,
+  // sampleRate, sampleSize, channels, data): designated initializers
+  // would be a C++20 extension under this project's C++17 setting.
+  Wave wave{
+    static_cast<unsigned int>(pcm.size()),
+    static_cast<unsigned int>(logic::kSynthSampleRate),
+    16u,
+    1u,
+    data,
+  };
+  Sound snd = LoadSoundFromWave(wave);
+  UnloadWave(wave);
+  if (!validSound(snd)) {
+    // A failed conversion can still own an audio buffer (buffer
+    // allocated, frame count zero): release it here so neither caller
+    // leaks it. UnloadSound on a zero Sound is a no-op in raylib.
+    UnloadSound(snd);
+    return Sound{};
+  }
+  return snd;
 }
 
 void warnAsset(const char* kind, const std::string& path, const char* detail) {
@@ -82,17 +124,6 @@ constexpr std::array<const char*, 22> kAndroidTextures = {
   "assets/img/pointer.png",
   "assets/img/shards.png",
   "assets/img/shield-stat.png",
-};
-
-constexpr std::array<const char*, 8> kAndroidSounds = {
-  "assets/audio/chest.mp3",
-  "assets/audio/coins.mp3",
-  "assets/audio/deal-card.mp3",
-  "assets/audio/equip.mp3",
-  "assets/audio/hit.mp3",
-  "assets/audio/lose.mp3",
-  "assets/audio/shield.mp3",
-  "assets/audio/win.mp3",
 };
 
 constexpr std::array<const char*, 2> kAndroidFonts = {
@@ -146,26 +177,6 @@ void ResourceManager::loadAll() {
 #endif
   }
 
-  for (const char* rawPath : kAndroidSounds) {
-    const std::string path = assetPath(rawPath);
-    const std::string key = keyFromPath(path);
-    if (_sounds.count(key) != 0) {
-      warnAsset("sound", path, "duplicate key for");
-      recordFailure("sound", path, "duplicate key for");
-      continue;
-    }
-    Sound snd = LoadSound(path.c_str());
-    if (!validSound(snd)) {
-      warnAsset("sound", path, "failed to load");
-      recordFailure("sound", path, "failed to load");
-      continue;
-    }
-    _sounds[key] = snd;
-#ifdef CARDGAME_DEBUG_TOOLS
-    _soundPaths[key] = path;
-#endif
-  }
-
   for (const char* rawPath : kAndroidFonts) {
     const std::string path = assetPath(rawPath);
     const std::string key = keyFromPath(path);
@@ -185,7 +196,6 @@ void ResourceManager::loadAll() {
     _fontPaths[key] = path;
 #endif
   }
-  return;
 #else
   const std::string imgDir = assetPath("assets/img");
   FilePathList imgFiles = LoadDirectoryFiles(imgDir.c_str());
@@ -213,32 +223,6 @@ void ResourceManager::loadAll() {
   }
   UnloadDirectoryFiles(imgFiles);
 
-  const std::string sndDir = assetPath("assets/audio");
-  FilePathList sndFiles = LoadDirectoryFiles(sndDir.c_str());
-  for (unsigned int i = 0; i < sndFiles.count; i++) {
-    std::string path = sndFiles.paths[i];
-    if (extFromPath(path) != "mp3") {
-      continue;
-    }
-    std::string key = keyFromPath(path);
-    if (_sounds.count(key) != 0) {
-      warnAsset("sound", path, "duplicate key for");
-      recordFailure("sound", path, "duplicate key for");
-      continue;
-    }
-    Sound snd = LoadSound(path.c_str());
-    if (!validSound(snd)) {
-      warnAsset("sound", path, "failed to load");
-      recordFailure("sound", path, "failed to load");
-      continue;
-    }
-    _sounds[key] = snd;
-#ifdef CARDGAME_DEBUG_TOOLS
-    _soundPaths[key] = path;
-#endif
-  }
-  UnloadDirectoryFiles(sndFiles);
-
   const std::string fntDir = assetPath("assets/fonts");
   FilePathList fntFiles = LoadDirectoryFiles(fntDir.c_str());
   for (unsigned int i = 0; i < fntFiles.count; i++) {
@@ -265,6 +249,26 @@ void ResourceManager::loadAll() {
   }
   UnloadDirectoryFiles(fntFiles);
 #endif
+
+  // Sounds are synthesized in-process (T046): one platform-independent
+  // loop for desktop and Android, no audio files are shipped or read.
+  // The stem doubles as the failure-record path/key (recordFailure
+  // derives the key from it via keyFromPath).
+  for (const logic::SynthInfo& info : logic::synthInfos()) {
+    const std::string key = info.stem;
+    if (_sounds.count(key) != 0) {
+      warnAsset("sound", key, "duplicate key for");
+      recordFailure("sound", key, "duplicate key for");
+      continue;
+    }
+    Sound snd = loadSynthesizedSound(key);
+    if (!validSound(snd)) {
+      warnAsset("sound", key, "failed to load");
+      recordFailure("sound", key, "failed to load");
+      continue;
+    }
+    _sounds[key] = snd;
+  }
 }
 
 void ResourceManager::unloadAll() {
@@ -387,19 +391,22 @@ bool ResourceManager::reloadTexture(const std::string& key) {
 }
 
 bool ResourceManager::reloadSound(const std::string& key) {
-#ifdef PLATFORM_ANDROID
-  (void)key;
-  return false;
-#else
-  auto pathIt = _soundPaths.find(key);
+  // Synthesized sounds have no source file: a reload re-renders the
+  // stem (deterministic, so this swaps in an identical buffer). This
+  // block is compiled only into desktop lab builds (CARDGAME_DEBUG_TOOLS
+  // is fatal on Android). Keep-last-good on failure, as with file
+  // reloads. The key doubles as the failure-record path (keyFromPath
+  // recovers the stem). Note: raylib's StopSound is a hard cut with no
+  // fade, so a reload during playback truncates the old sound — the
+  // same behavior as the pre-T046 file reload (debug-only path).
   auto sndIt = _sounds.find(key);
-  if (pathIt == _soundPaths.end() || sndIt == _sounds.end()) {
+  if (sndIt == _sounds.end()) {
     return false;
   }
-  Sound fresh = LoadSound(pathIt->second.c_str());
+  Sound fresh = loadSynthesizedSound(key);
   if (!validSound(fresh)) {
-    warnAsset("sound", pathIt->second, "failed to reload");
-    recordFailure("sound", pathIt->second, "failed to reload (kept last good)");
+    warnAsset("sound", key, "failed to reload");
+    recordFailure("sound", key, "failed to reload (kept last good)");
     return false;
   }
   Sound old = sndIt->second;
@@ -407,7 +414,6 @@ bool ResourceManager::reloadSound(const std::string& key) {
   StopSound(old);
   UnloadSound(old);
   return true;
-#endif
 }
 
 bool ResourceManager::reloadFont(const std::string& key) {
@@ -443,9 +449,8 @@ bool ResourceManager::reloadByPath(const std::string& path) {
   if (ext == "png") {
     return reloadTexture(key);
   }
-  if (ext == "mp3") {
-    return reloadSound(key);
-  }
+  // No ".mp3" branch: audio is re-rendered by stem via reloadSound,
+  // never watched or loaded from a file path.
   if (ext == "ttf") {
     return reloadFont(key);
   }

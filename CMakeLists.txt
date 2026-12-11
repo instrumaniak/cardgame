@@ -68,6 +68,18 @@ if(CARDGAME_TRACY AND CMAKE_CXX_FLAGS MATCHES "fsanitize")
   message(FATAL_ERROR "Tracy must never be combined with sanitizer flags (T039 slice f)")
 endif()
 
+# Deterministic SFX synthesis (T046): forbid FP contraction in the one
+# TU whose byte-identical-across-hosts output is a tested property; an
+# FMA contraction in its interpolation/filter math can differ by 1 LSB
+# across targets (measured in review). Applies to every target that
+# compiles the file (cardgame, Android main, run_tests, balance_sim).
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  set_source_files_properties(
+    src/logic/sfx_synth.cpp
+    PROPERTIES COMPILE_OPTIONS "-ffp-contract=off"
+  )
+endif()
+
 # Currently checked production inventory (29 Makefile sources) + paths/persistence.
 set(GAME_SOURCES
   src/main.cpp
@@ -99,6 +111,7 @@ set(GAME_SOURCES
   src/logic/turn_flow.cpp
   src/logic/combat.cpp
   src/logic/card_effects.cpp
+  src/logic/sfx_synth.cpp
   src/data/game_data.cpp
   src/anim/anim.cpp
 )
@@ -182,6 +195,7 @@ if(CARDGAME_DEBUG_TOOLS AND NOT ANDROID AND NOT EMSCRIPTEN)
     PRIVATE
       src/debug/trace_writer.cpp
       src/debug/hot_reload.cpp
+      src/debug/sfx_dump.cpp
       src/debug/debug_overlay.cpp
       src/render/debug_draw.cpp
       src/logic/trace.cpp
@@ -240,6 +254,7 @@ set(LOGIC_AND_DATA_SOURCES
   src/logic/items.cpp
   src/logic/level_config.cpp
   src/logic/scenario.cpp
+  src/logic/sfx_synth.cpp
   src/logic/trace.cpp
   src/logic/turn_flow.cpp
 )
@@ -272,6 +287,7 @@ if(CARDGAME_BUILD_TESTS AND NOT ANDROID)
     src/logic/test_integration.cpp
     src/logic/test_items.cpp
     src/logic/test_level_config.cpp
+    src/logic/test_sfx_synth.cpp
     src/logic/test_turn_flow.cpp
     src/logic/test_rng_trace_scenario.cpp
     src/logic/test_sim_core.cpp

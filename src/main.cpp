@@ -11,6 +11,7 @@
 
 #ifdef CARDGAME_DEBUG_TOOLS
 #include "debug/debug_overlay.h"
+#include "debug/sfx_dump.h"
 #include "logic/scenario.h"
 #include "screens/game_screen.h"
 
@@ -88,6 +89,12 @@ int main(int /*argc*/, char* /*argv*/[]) {
   game::ResourceManager res;
   res.loadAll();
 
+#ifdef CARDGAME_DEBUG_TOOLS
+  // Ear-tuning dump (T046): re-runs the deterministic synth and writes
+  // WAVs when GAME_TEST_SFX_DUMP_DIR is set. Desktop lab builds only.
+  game::debug::dumpSynthWavsFromEnv();
+#endif
+
   game::Layout layout;
   layout.init();
 
@@ -115,7 +122,7 @@ int main(int /*argc*/, char* /*argv*/[]) {
       watched.push_back(game::assetPath(f));
     }
     std::error_code ec;
-    for (const char* dir : {"assets/img", "assets/audio", "assets/fonts"}) {
+    for (const char* dir : {"assets/img", "assets/fonts"}) {
       std::string resolvedDir = game::assetPath(dir);
       for (const auto& entry : std::filesystem::directory_iterator(resolvedDir, ec)) {
         if (!entry.is_regular_file(ec)) {
@@ -126,7 +133,7 @@ int main(int /*argc*/, char* /*argv*/[]) {
           size_t n = std::string(ext).size();
           return path.size() >= n && path.compare(path.size() - n, n, ext) == 0;
         };
-        if (hasExt(".png") || hasExt(".mp3") || hasExt(".ttf")) {
+        if (hasExt(".png") || hasExt(".ttf")) {
           watched.push_back(path);
         }
       }

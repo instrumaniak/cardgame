@@ -586,6 +586,11 @@ void GameScreen::updatePhase(float dt) {
       triggerFeedback(
         _displayHp, _displayShield, _game.player.health.current, _game.player.shield.value
       );
+      // Passive monster hit sound (pre-existing bug fix): logic discards
+      // the passive resolveMonster effect inside checkMonsterPlay, so
+      // its Hit soundEffect never reaches the playCard site above; play
+      // it here, synced with the landing visual + deferred damage.
+      playSfx(*_res, Sfx::Hit);
       _deferDisplay = false;
       _displayHp = _game.player.health.current;
       _displayShield = _game.player.shield.value;

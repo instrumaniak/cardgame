@@ -25,7 +25,8 @@ class ResourceManager {
 #ifdef CARDGAME_DEBUG_TOOLS
   // Source paths are retained only so lab hot-reload can reload by key.
   std::unordered_map<std::string, std::string> _texturePaths;
-  std::unordered_map<std::string, std::string> _soundPaths;
+  // No sound paths: synthesized sounds (T046) have no source file;
+  // reloadSound re-renders by stem instead.
   std::unordered_map<std::string, std::string> _fontPaths;
 #endif
   std::vector<ResourceFailure> _failures;
@@ -62,7 +63,9 @@ public:
   // Replacement-first reload of one loaded resource by kind+key: the new
   // resource is loaded and validated before the old one is unloaded, so a
   // failed reload keeps the last-good resource. Returns false on Android
-  // (no directory assets to reload from) or on any load failure.
+  // (no directory assets to reload from) or on any load failure — except
+  // reloadSound (desktop lab builds only, like the rest of this block),
+  // which re-synthesizes by stem instead of reading a file (T046).
   bool reloadTexture(const std::string& key);
   bool reloadSound(const std::string& key);
   bool reloadFont(const std::string& key);

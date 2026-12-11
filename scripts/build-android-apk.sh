@@ -212,9 +212,15 @@ KEYTOOL_LIST_OUT="$(ANDROID_KEYSTORE_PASSWORD="$KS_PASS_VALUE" \
   || { printf '%s\n' "$KEYTOOL_LIST_OUT" >&2; die "debug keystore alias '$KEY_ALIAS' not usable in $KEYSTORE"; }
 
 # --- Repository inputs --------------------------------------------------------
-for required_dir in assets/img assets/audio assets/fonts assets/data android; do
+for required_dir in assets/img assets/fonts assets/data android; do
   require_dir "$REPO_ROOT/$required_dir" "required directory $required_dir"
 done
+# Audio is synthesized code (T046), never a shipped file: a stray
+# assets/audio/ would otherwise be staged into the APK as dead bytes
+# (the expected-entry set below is derived from disk). Refuse it.
+if [[ -e "$REPO_ROOT/assets/audio" ]]; then
+  die "assets/audio must not exist (audio is synthesized in-process, T046); move stray audio files out of the shipped assets tree"
+fi
 for required_json in biomes.json cards.json heroes.json items.json levels.json; do
   require_file "$REPO_ROOT/assets/data/$required_json" "required shipped JSON $required_json"
 done
@@ -286,21 +292,23 @@ mkdir -p -- \
   "$STAGE_DIR/src/com/dropvolunteer/cardgame"
 
 # Resource manifest must match shipped files exactly (no unlisted asset).
-grep -oE '"assets/(img|audio|fonts)/[^"]+"' "$REPO_ROOT/src/core/resource.cpp" \
+# Audio is synthesized code (T046), not a shipped file kind: there is no
+# assets/audio/ directory to list, find, or de-duplicate (GNU find on a
+# missing directory exits non-zero, which pipefail would turn fatal).
+grep -oE '"assets/(img|fonts)/[^"]+"' "$REPO_ROOT/src/core/resource.cpp" \
   | tr -d '"' | sort -u > "$WORK_ROOT/listed-assets.txt"
-find "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/audio" "$REPO_ROOT/assets/fonts" \
+find "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/fonts" \
   -type f -printf 'assets/%P\n' | sort > "$WORK_ROOT/ondisk-assets.txt"
 # ondisk paths need the category dir; rebuild precisely:
 {
   find "$REPO_ROOT/assets/img" -type f -printf 'assets/img/%f\n'
-  find "$REPO_ROOT/assets/audio" -type f -printf 'assets/audio/%f\n'
   find "$REPO_ROOT/assets/fonts" -type f -printf 'assets/fonts/%f\n'
 } | sort > "$WORK_ROOT/ondisk-assets.txt"
 if ! diff -u "$WORK_ROOT/listed-assets.txt" "$WORK_ROOT/ondisk-assets.txt" > "$WORK_ROOT/assets-diff.txt"; then
   cat "$WORK_ROOT/assets-diff.txt" >&2
   die "resource.cpp Android manifest does not match shipped assets"
 fi
-for asset_dir in "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/audio" "$REPO_ROOT/assets/fonts"; do
+for asset_dir in "$REPO_ROOT/assets/img" "$REPO_ROOT/assets/fonts"; do
   check_duplicate_stems "$asset_dir"
 done
 

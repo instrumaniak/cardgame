@@ -370,7 +370,7 @@ tasks:
     critical: false
   T046:
     name: audio assets sfx synthesis
-    status: pending
+    status: done
     depends: ~
     phase: 6
     critical: false

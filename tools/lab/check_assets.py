@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Asset gate for Drop the Volunteer (T039 slice b).
+"""Asset gate for Drop the Volunteer (T039 slice b, T046).
 
 Cross-checks three views of the shipped binary assets that must agree:
-  1. files present under assets/img|audio|fonts (desktop directory scan),
+  1. files present under assets/img|fonts (desktop directory scan),
   2. the checked-in Android manifest arrays in src/core/resource.cpp,
   3. the sha256 licence/inventory freeze in ASSETS.md.
 
-Also validates PNG/MP3/TTF signatures and enforces the Zepto licence rule:
+Audio is not an asset any more (T046): all eight SFX are synthesized
+at load time by src/logic/sfx_synth.cpp and gated by
+src/logic/test_sfx_synth.cpp, so no audio kind appears in any view.
+
+Also validates PNG/TTF signatures and enforces the Zepto licence rule:
 the no-redistribution font must never be tracked by git.
 
 Modes:
@@ -33,7 +37,7 @@ ZEPTO = "assets/fonts/Zepto-Regular.ttf"
 def android_manifest(source):
     text = (source / "src" / "core" / "resource.cpp").read_text(encoding="utf-8")
     entries = {}
-    for kind, var in (("img", "kAndroidTextures"), ("audio", "kAndroidSounds"), ("fonts", "kAndroidFonts")):
+    for kind, var in (("img", "kAndroidTextures"), ("fonts", "kAndroidFonts")):
         match = re.search(var + r"[^=]*=\s*\{(.*?)\};", text, re.S)
         entries[kind] = re.findall(r'"([^"]+)"', match.group(1)) if match else []
     return entries
@@ -41,7 +45,7 @@ def android_manifest(source):
 
 def disk_assets(source):
     found = {}
-    for kind, pattern in (("img", "*.png"), ("audio", "*.mp3"), ("fonts", "*.ttf")):
+    for kind, pattern in (("img", "*.png"), ("fonts", "*.ttf")):
         directory = source / "assets" / kind
         found[kind] = {
             f"assets/{kind}/{p.name}" for p in sorted(directory.glob(pattern))
@@ -69,7 +73,29 @@ def inventory_rows(source):
     return rows
 
 
+def stray_audio_files(source):
+    """T046: audio is synthesized code, so assets/audio must not exist.
+
+    A stray directory (gitignored, easy to recreate locally) would
+    otherwise be silently staged into the APK / ignored by --freeze
+    while violating the zero-shipped-audio-bytes constraint.
+    """
+    directory = source / "assets" / "audio"
+    if not directory.exists():
+        return []
+    files = sorted(p.name for p in directory.rglob("*") if p.is_file())
+    return files if files else ["<empty directory>"]
+
+
 def freeze(source):
+    stray = stray_audio_files(source)
+    if stray:
+        print(
+            "check-assets: refusing to freeze: stray audio files must not "
+            f"exist under assets/audio/ (T046 synthesized audio): {stray}",
+            file=sys.stderr,
+        )
+        return 1
     inventory = source / "ASSETS.md"
     disk = disk_assets(source)
     all_files = sorted(set().union(*disk.values())) if disk else []
@@ -106,9 +132,16 @@ def main():
     errors = []
     warnings = []
 
+    stray_audio = stray_audio_files(source)
+    if stray_audio:
+        errors.append(
+            "assets/audio/: must not exist (T046 synthesized audio, zero "
+            f"shipped audio bytes); stray files: {stray_audio}"
+        )
+
     manifest = android_manifest(source)
     disk = disk_assets(source)
-    for kind in ("img", "audio", "fonts"):
+    for kind in ("img", "fonts"):
         found_list = manifest[kind]
         if len(found_list) != len(set(found_list)):
             errors.append(f"Android manifest {kind}: duplicate entries")
@@ -131,13 +164,6 @@ def main():
     for rel in sorted(disk["img"]):
         if png_size(source / rel) is None:
             errors.append(f"{rel}: invalid PNG (bad signature/IHDR)")
-    for rel in sorted(disk["audio"]):
-        with open(source / rel, "rb") as fh:
-            head = fh.read(3)
-        is_id3 = head == b"ID3"
-        is_frame_sync = len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0
-        if not (is_id3 or is_frame_sync):
-            errors.append(f"{rel}: invalid MP3 header")
     for rel in sorted(disk["fonts"]):
         with open(source / rel, "rb") as fh:
             head = fh.read(4)

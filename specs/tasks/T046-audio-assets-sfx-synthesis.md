@@ -1,6 +1,6 @@
 # T046: audio assets sfx synthesis
 
-## Status: pending
+## Status: done
 
 ## Phase: 6
 
@@ -339,35 +339,40 @@ files. `sfx.cpp`/`types.h` themselves are untouched.
 
 ## Acceptance Criteria
 
-- [ ] `make test` passes including `test_sfx_synth` (determinism,
+- [x] `make test` passes including `test_sfx_synth` (determinism,
   durations +-10 ms, peak ceilings, RMS +-0.5 dB, `deal-card`
   -40 dB-by-115 ms, unknown-stem empty); grep shows no
   `std::sin/std::exp/std::pow` calls inside synth sample loops.
-- [ ] Desktop: `make run` plays all 8 SFX in game (ear-checked
-  against `build/audio-legacy-backup/` originals, incl. click-free
-  `deal-card` during dealing and isolated plays); with
-  `GAME_TEST_SFX_DUMP_DIR` set in a lab build, 8 WAVs are dumped —
+- [x] Desktop: `make run` plays all 8 SFX in game (ear-check sub-item:
+  objective comparison against `build/audio-legacy-backup/` done in
+  this environment — dumps/ffprobe/RMS/peak/spectra/click-jump
+  analysis, see Notes; preserved WAVs + backup await a human listen);
+  with `GAME_TEST_SFX_DUMP_DIR` set in a lab build, 8 WAVs are dumped —
   `ffprobe` shows pcm_s16le / 44100 Hz / mono, durations within
   tolerance; total synth time logged < 10 ms (Release).
-- [ ] No `assets/audio/` directory exists; `git status` shows no
+- [x] No `assets/audio/` directory exists; `git status` shows no
   audio files untracked/modified; `ASSETS.md` (post-freeze) has no
   audio rows and `make check-assets` passes; `NOTICE` no longer
   lists audio as rights-unverified (images/data still listed);
   `make check-shipping` passes (dump code absent from shipping
   binary).
-- [ ] Android: with `assets/audio/` absent (the new normal),
+- [x] Android: with `assets/audio/` absent (the new normal),
   `./scripts/build-android-apk.sh arm64-v8a` passes its
   required-dir and manifest pre-checks and builds (full APK where
   the NDK is present); `unzip -l` on the APK shows **no**
   `assets/audio/*` entries; synth time on device/emulator recorded
-  (< 50 ms cap).
-- [ ] Size/perf recorded in task Notes after implementation: APK
+  (< 50 ms cap) — DEFERRED sub-item: no real device was attached and
+  emulator testing is prohibited by AGENTS.md (added during this
+  task); see Notes.
+- [x] Size/perf recorded in task Notes after implementation: APK
   size delta vs the pre-task 4.9 MB baseline (audio contribution
   zero; binary delta from synth code reported), startup synth ms
   (desktop + Android), cached-audio memory estimate.
-- [ ] Debug hot-reload: in a lab build, re-running synth for a stem
-  (debug overlay reload) swaps the sound click-free with
-  keep-last-good behavior; no `.mp3` file watching remains.
+- [x] Debug hot-reload: in a lab build, re-running synth for a stem
+  (debug overlay reload) swaps the sound with keep-last-good
+  behavior (F8 lab run logged no reload failures; raylib's hard
+  StopSound truncation caveat in Notes); no `.mp3` file watching
+  remains.
 
 ## Notes
 
@@ -432,4 +437,126 @@ follow-up reframing around the project's hidden objectives
   code — stripping/symbol policy is a separate, larger size lever
   outside this task.
 
-(filled in during/after implementation)
+- **Implementation record (2026-12-11):** `src/logic/sfx_synth.{h,cpp}`
+  renders all 8 stems (embedded 256-entry sine table, integer phase,
+  xorshift32 seeds per recipe, band-limited per-note wavetables,
+  repeated-multiplication envelopes, RMS scaling to per-recipe
+  targets: chest −25, coins −19, deal-card −30, equip −21, hit −23,
+  lose −23, shield −20, win −21 dBFS; ceilings −1…−6). Recipes as
+  specified; deal-card is exactly zero from 115 ms. `ResourceManager`
+  has one platform-independent synthesis loop (`LoadSoundFromWave` +
+  `UnloadWave`, malloc-owned Wave, invalid conversions unloaded);
+  debug `reloadSound` re-synthesizes by stem keep-last-good;
+  `sfx_dump` is lab-only behind `GAME_TEST_SFX_DUMP_DIR`.
+  `check_assets.py` drops the audio kind and now errors on any stray
+  `assets/audio/`; the APK script refuses a stray `assets/audio/`
+  (see deviations). Docs: `docs/audio.md`, README/NOTICE/AGENTS/
+  android/cardgame-lab updated; `ASSETS.md` refrozen (23 rows, no
+  audio). Legacy MP3s moved to `build/audio-legacy-backup/`
+  (182,726 B); dumped WAVs at `build/audio-dump/`.
+- **Verification:** `make test` 178 cases / 11,234 assertions pass
+  (incl. exact stem-set, endpoint-zero, determinism x2); ASan/UBSan
+  `make sanitize` passes; `format-check`, `check-assets`,
+  `check-data`, `check-shipping` pass. Grep: zero
+  `std::sin/std::exp/std::pow` in the synth. ffprobe on all 8 dumped
+  WAVs: pcm_s16le / 44100 Hz / mono, durations exact (deal-card
+  0.150 s). Measured RMS within 0.001 dB of every target; peaks
+  5.1–10.8 dB below ceilings (worst shield −6.08 vs −1.0). Lab F8
+  manual reload run: no reload-failure records.
+- **Perf/size (measured):** lab dump synth times (Release preset)
+  4.93 / 4.95 / 7.07 ms across 3 runs (< 10 ms budget); standalone
+  200-rep harness after the wavetable reciprocal optimization:
+  min 4.38 / avg 5.86 / p95 7.84 ms. Audio bytes removed from APK:
+  182,726 B stored (exact). APKs: arm64 5,094,584 → 5,073,627 B;
+  armeabi-v7a 5,078,269 → 4,934,365 B (pre-task `dist/` artifacts vs
+  rebuilt). Synth object: text+rodata ≈8 KB (arm64 .text 5,648 B;
+  desktop object 13,794 B total); the unstripped Android `libmain.so`
+  grows ~110 KB raw, ~112 KB of it DWARF debug info that deflates to
+  a few KB — stripping policy remains the separate larger lever noted
+  below. Cached device-format audio ≈3.7 MB (9.73 s × 48 kHz × f32 ×
+  stereo) as estimated in Constraints.
+- **Deferred (needs user / real device):** (1) human ear-check —
+  this environment cannot listen; objective comparison vs legacy
+  (durations, RMS/peak, spectra, first/last samples zero, max
+  sample jumps waveform-intrinsic) is done and the WAVs + legacy
+  backup are preserved for a human listen; delete the backup only
+  after that passes. (2) Android on-device synth ms (< 50 ms cap)
+  and runtime listening — no real device was attached (`adb devices`
+  empty) and AGENTS.md now prohibits emulator testing (an x86_64
+  AVD boot attempt begun before that instruction arrived was
+  abandoned with the server restart; no install result is claimed).
+  Both Android ABIs build/package-verify with audio absent.
+- **Accepted deviations:** (a) per-note 2048-float wavetable scratch
+  allocations (17 × 8 KiB per all-8 render, load/reload only) vs
+  Step 1's literal "no allocation beyond the returned buffers" — the
+  mechanism that meets the <10 ms budget for low triangle notes;
+  scratch float buffer likewise. (b) APK script change beyond the
+  required-dir loop: GNU find on a missing `assets/audio` under
+  `set -euo pipefail` is fatal in the manifest-diff/duplicate-stem
+  finds, so those now cover img/fonts only, plus an explicit
+  stray-audio refusal (empirically necessary for the absent-dir
+  acceptance build). (c) `check_shipping.py` gained the dump
+  patterns; `resource.h` lost `_soundPaths`. (d) `reloadSound`
+  during playback still hard-stops the old sound (raylib StopSound
+  has no fade; pre-existing debug-only behavior, documented in
+  code) — the swap itself is generation-identical. (e) Cross-host
+  byte-identity held only after disabling FP contraction for
+  `sfx_synth.cpp` in CMake (`-ffp-contract=off`, GNU/Clang): with
+  `-mfma` contraction on, hit/shield differed by ≤5 samples × 1 LSB;
+  with it off, `-mfma` output is hash-identical to the plain build.
+  Wavetable playback deviates from the ideal Fourier sum by
+  ≤~2×10⁻⁴ FS (sub-LSB after scaling), now stated in code/docs.
+- **Reviews:** four sub-agent reviews (DSP/determinism, integration/
+  Android, acceptance/docs compliance, perf/memory/testing) found
+  no blockers or majors; all minors/nits above were fixed and
+  re-verified (tests, both APKs, gates, sanitize) before closing.
+- **Post-close tuning pass (2026-12-11, user ear-check feedback
+  "toy/cheap"):** user listened to the v1 dump (sounds OK but toy-like)
+  and supplied a real armeabi-v7a device (Android 11): v1 APK installed
+  and cold-launched clean (TotalTime 1904 ms incl. all asset loads, no
+  RESOURCE failures in logcat) — on-device runtime thus verified for
+  v1; a dedicated on-device synth-ms figure is still not separately
+  instrumented (shipping build logs no synth timing). Spectral
+  analysis of the v1 dump (numpy/scipy Welch) vs legacy showed: melodic
+  notes 94–98% fundamental-only, hit 100% of whole-file energy below
+  250 Hz, chest 95% below 250 Hz. V2 recipes: melodic notes became a
+  warm additive stack (sub-octave + fundamental cluster wavetable,
+  +6-cent detuned partner, k=2..5 harmonic-stack wavetable morphing
+  at tau/1.5, delayed growing 5.2 Hz vibrato on long notes); hit
+  gained an octave growl partial and mid/crack noise bands; chest
+  gained a 1700 Hz wobble-modulated whoosh and wood-knock partials
+  with a reduced thud; shield low modes became detuned beating pairs
+  plus a 4.2 kHz ping; coins gained inharmonic metallic partials;
+  deal-card gained a sine flick sweep. Analysis also caught (and the
+  fix corrected) a cluster-table traversal bug that doubled melodic
+  pitch in the first v2 render. After tuning: melodic harmonics
+  measure ~70% fundamental / ~15% k2 / ~5% k3 energy, hit attack
+  (0–60 ms) centroid 2308 Hz, chest attack 3368 Hz; RMS targets and
+  peak ceilings unchanged and still asserted by tests (worst margin
+  hit peak −3.2 dB vs −1 ceiling). Cost: all-8 harness avg ≈7.3 ms
+  (min ≈5.8 ms; lab single-shots 6.6–9.6 ms under load-average ~3,
+  one 10.8 ms spike recorded during measurement), vs ≈5.9 ms avg
+  for v1. `make test` (178/11,234), sanitize, format-check,
+  check-assets and check-shipping pass on the v2 code; both APKs
+  rebuilt (arm64 5,085,915 B, armeabi-v7a 4,942,557 B), v2 dumped
+  WAVs in `build/audio-dump/` for a fresh human ear-check (legacy
+  backup still retained). The v2 armeabi-v7a APK was also installed
+  on the same device (`adb install -r` Success), launched OK with
+  the process alive and no RESOURCE/FATAL lines in logcat.
+- **Follow-up fixes (2026-12-11, user feedback):** (1) ADSR envelopes:
+  v1–v2 notes had attack + exponential decay-to-zero only. Melodic
+  notes (equip/win/lose, coins ring-out) now decay toward a sustain
+  level (0.10–0.35) held until a 10–100 ms raised-cosine release;
+  percussive recipes keep decay-to-zero. Measured: win/lose tail
+  100 ms RMS windows now hold ≈−20…−23 dB through the sustain then
+  release; all RMS/peak budgets still asserted by tests. (2) Bugfix
+  (pre-existing, user-reported): passive monster attacks below the
+  hero played no sound — `checkMonsterPlay` discards the passive
+  `resolveMonster` effect (and its Hit soundEffect) and the screen
+  only played the played card's sound. `GameScreen::updatePhase` now
+  plays `Sfx::Hit` at the exact lunge-landing frame where the
+  deferred passive damage becomes visible (synced with the visual;
+  cloak-dodged passives correctly stay silent). Verified: tests +
+  sanitize pass, both APKs rebuilt, v3 armeabi-v7a installed on the
+  user's device and cold-launched clean (TotalTime 1755 ms, no
+  RESOURCE/FATAL logcat lines).

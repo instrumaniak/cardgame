@@ -5,6 +5,9 @@ Roguelike card-dungeon crawler built with C++17 and raylib.
 Player drops a hero through a grid of cards, fighting monsters,
 collecting items, and reaching the end card to win.
 
+## AGENT Instructions
+- Never directly run the android build on emulators. Android build will be tested on real device. Ask user, if no device present for testing.
+
 ## Build Commands
 CMake is the real build system (T036); `Makefile` is a thin compatibility
 wrapper preserving these commands. Dependencies (raylib 6.0, nlohmann/json
@@ -64,7 +67,7 @@ docs/android.md # Android toolchain/build/test guide
 ```
 
 ## Task System
-Tasks live in `specs/tasks/`. Each task file (T001-T040) defines:
+Tasks live in `specs/tasks/`. Each task file defines:
 - Goal, dependencies, spec references
 - Files to create/modify
 - Implementation steps
@@ -98,6 +101,9 @@ Tasks live in `specs/tasks/`. Each task file (T001-T040) defines:
 - Use doctest framework
 - Deterministic seeding: `std::mt19937 rng(42)`
 - Use `CHECK(...)` not `REQUIRE(...)`
+- SFX synthesis tests live in `src/logic/test_sfx_synth.cpp` (T046: the eight
+  synthesized effects' durations/peak ceilings/RMS targets/determinism are
+  gated there, not by the asset freeze; see `docs/audio.md`)
 
 ## Key Conventions
 - All structs use composition (has-a), not inheritance

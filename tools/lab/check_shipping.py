@@ -37,6 +37,9 @@ FORBIDDEN = [
     b"starting item '",
     b"CARDGAME_TRACE_FILE",
     b"build/debug/trace.jsonl",
+    b"GAME_TEST_SFX_DUMP_DIR",
+    b"dumpSynthWavsFromEnv",
+    b"SFX_DUMP",
     b"lab ready (F3)",
     b"regenerated seed 42",
 ]

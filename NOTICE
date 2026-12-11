@@ -3,8 +3,12 @@ Drop the Volunteer — third-party notices
 
 Code in this repository is published under an all-rights-reserved
 placeholder (see LICENSE) — the project license has not been decided yet.
-Bundled game assets (assets/img, assets/audio, assets/fonts,
-assets/data) were supplied with the recreation-for-study source tree.
+Bundled game assets (assets/img, assets/fonts, assets/data) were
+supplied with the recreation-for-study source tree. Audio is not a
+bundled asset: all eight sound effects are first-party code
+synthesized at load time (src/logic/sfx_synth.cpp, T046), so they
+fall under the all-rights-reserved placeholder above and carry no
+third-party provenance.
 Licence status by asset:
 
 - assets/fonts/Zepto-Regular.ttf — the font file itself embeds:
@@ -14,11 +18,13 @@ Licence status by asset:
   build (including APKs) that bundles it. Local study builds only until then.
 - assets/fonts/PearSoda.ttf — no licence/author notice found embedded in
   the file (foundry "2ttf"); treat redistribution rights as unverified.
-- Images, audio, and JSON data — no licences embedded; supplied with the
+- Images and JSON data — no licences embedded; supplied with the
   recreation tree. Treat redistribution rights as unverified.
+- Audio — first-party synthesized code (see above); no third-party
+  audio is shipped or decoded.
 
 Do not redistribute or publish a production build until you have verified
-redistribution rights for every bundled image, sound, font, and JSON data
+redistribution rights for every bundled image, font, and JSON data
 file with the rights holders. Original game:
 https://twotinydice.itch.io/forward
 

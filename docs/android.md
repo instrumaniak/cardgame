@@ -68,7 +68,7 @@ script flips `debuggable` to `true` only in its staged copy so local
 
 ```bash
 make                 # CMake Release build -> build/cardgame (+ staged assets)
-make test            # build-test/run_tests (126 cases / 1,644 assertions)
+make test            # build-test/run_tests (178 cases / 11,234 assertions)
 make run             # build + run from repo root
 make debug           # build-debug (Debug)
 make format          # clang-format -i over src/**/*.{cpp,h}
@@ -97,15 +97,18 @@ Offline/reproducible: point FetchContent at provisioned sources, e.g.
 
 ## Runtime behaviour
 
-- **Assets**: APK entries are `assets/img|audio|fonts|data/...`, read through
+- **Assets**: APK entries are `assets/img|fonts|data/...`, read through
   raylib's Android fopen wrapper. `AAssetManager_open` takes paths relative
   to the assets root, so Android `assetPath("assets/img/X")` -> `"img/X"`
   (verified on device: prefixed paths fail every `fopen`). `ResourceManager`
-  uses a checked-in explicit manifest (no
+  uses a checked-in explicit manifest for textures/fonts (no
   `LoadDirectoryFiles` on Android — APK assets are not directories); the
   packaging script diffs that manifest against `assets/` and rejects
-  duplicates/unlisted files. Missing resources degrade to empty
-  textures/fonts/sounds with a `LOG_WARNING`, never an assert/`end()` deref.
+  duplicates/unlisted files. There are **no audio assets** (T046): the
+  eight SFX are synthesized in-process at load (`src/logic/sfx_synth.cpp`,
+  see `docs/audio.md`) and the APK carries no `assets/audio/*` entries.
+  Missing file resources degrade to empty textures/fonts with a
+  `LOG_WARNING`, never an assert/`end()` deref.
 - **Save data**: `saveFilePath()` = canonical `internalDataPath/save.json`
   (app-private, no permission, never packaged, never CWD). Checked loader
   states: Missing → default account; Valid → loaded; Empty/Invalid/Partial/
@@ -152,7 +155,8 @@ If install fails with a signature mismatch, uninstall the differently-signed
 build first (`adb uninstall`) — never clear user data blindly.
 
 > **Status:** verified on a physical **armeabi-v7a** phone (Galaxy A10,
-> Android 11) — install/launch, full rendering (textures/fonts/audio/JSON),
+> Android 11) — install/launch, full rendering (textures/fonts/audio/JSON;
+> pre-T046 — audio is now synthesized, see Assets above),
 > touch drag into gameplay, hero-unlock checkpoint, kill+relaunch
 > persistence, corrupt-save preservation, back-button and pause/resume.
 > arm64-v8a shares the same code/assets and is packaging/ELF-verified;
@@ -186,8 +190,10 @@ keystore with secure backup, monotonic `versionCode`, `debuggable=false`
 target-SDK policy re-verification, and — blocking — asset redistribution
 rights: `assets/fonts/Zepto-Regular.ttf` embeds "Do not redistribute or
 modify" (© 2009 Domenico Mazza), so it must be replaced or permission
-obtained before sharing any build; PearSoda and other assets are likewise
-unverified (see `NOTICE`). None of that is claimed here.
+obtained before sharing any build; PearSoda and other file assets are
+likewise unverified (see `NOTICE`). Audio needs no clearance: it is
+first-party synthesized code (T046). None of the file-asset caveats are
+claimed resolved here.
 
 ## Rollback
 

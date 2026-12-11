@@ -12,7 +12,7 @@ This project recreates the original game jam version using Raylib & C++.
 
 ```bash
 make run        # CMake build (via compatibility Makefile) + run
-make test       # unit tests (126 cases / 1,644 assertions)
+make test       # unit tests (178 cases / 11,234 assertions)
 ```
 
 Requires CMake 3.25+ and Ninja. Dependencies (raylib 6.0, nlohmann/json
@@ -33,7 +33,7 @@ See `docs/android.md` for the pinned SDK/NDK/JDK toolchain and testing.
 ```
 cardgame-raylib/
 ├── specs/              # Game and implementation specs
-├── assets/             # Game assets (images, audio, fonts, data)
+├── assets/             # Game assets (images, fonts, data; audio is synthesized)
 ├── src/                # C++ source code
 ├── android/            # AndroidManifest.xml, NativeLoader.java, res/
 ├── scripts/            # build-android-apk.sh
@@ -51,23 +51,17 @@ See `specs/README.md` for the spec-driven development workflow.
 
 ## Assets
 
-Shipped assets are tracked in `assets/` (required for clean checkouts and
-APK packaging). See `NOTICE` for provenance/licensing caveats before any
-redistribution.
+Shipped file assets live in `assets/` (images are gitignored/absent on a
+true clean checkout; see `NOTICE`). Sound effects are **not** files:
+all eight are synthesized in-process at load time by
+`src/logic/sfx_synth.cpp` (zero shipped audio bytes; see
+`docs/audio.md`). See `NOTICE` for provenance/licensing caveats before
+any redistribution.
 
 ```
 $ tree assets
 
 assets
-├── audio
-│   ├── chest.mp3
-│   ├── coins.mp3
-│   ├── deal-card.mp3
-│   ├── equip.mp3
-│   ├── hit.mp3
-│   ├── lose.mp3
-│   ├── shield.mp3
-│   └── win.mp3
 ├── data
 │   ├── biomes.json
 │   ├── cards.json
@@ -79,6 +73,7 @@ assets
 │   └── Zepto-Regular.ttf
 └── img
     ├── biome-frame.png
+    ├── bubble.png
     ├── card-back.png
     ├── card-bg-deco-no-value-dark.png
     ├── card-bg-deco-no-value.png
@@ -97,9 +92,10 @@ assets
     ├── icons.png
     ├── light-frame.png
     ├── pointer.png
-    └── shards.png
+    ├── shards.png
+    └── shield-stat.png
 
-4 directories, 35 files
+3 directories, 29 files
 
 ```
 

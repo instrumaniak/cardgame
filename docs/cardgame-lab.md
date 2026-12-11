@@ -151,15 +151,21 @@ swap only on success — malformed registry JSON is now surfaced as
 diagnostics in `AllRegistries::diagnostics` and logged at screen enter,
 instead of the old silent `catch (...) {}`.
 
-Asset tracking/licence (prerequisite resolved): binary assets (1.2 MB)
-are tracked in plain git; `ASSETS.md` is the sha256 freeze regenerated
+Asset tracking/licence (prerequisite resolved): binary assets are
+tracked in plain git; `ASSETS.md` is the sha256 freeze regenerated
 with `check_assets.py --freeze`; `NOTICE` carries the licence inventory.
 **Zepto-Regular.ttf must never enter git history** (no-redistribution
 licence): `.gitignore` excludes exactly that file and `check-assets`
 fails if it is ever tracked. Replace it with a redistributable font or
 obtain permission before any public redistribution. Any new
-img/audio/font file must also be added to the Android manifest arrays in
+img/font file must also be added to the Android manifest arrays in
 `src/core/resource.cpp` or `check-assets` (and APK packaging) will fail.
+Audio is exempt from the freeze (T046): the eight SFX are synthesized
+code (`src/logic/sfx_synth.cpp`), gated by `test_sfx_synth.cpp`
+(durations, peak ceilings, RMS targets, determinism) instead of
+`ASSETS.md`, and ear-tuned via the lab-only WAV dump —
+`GAME_TEST_SFX_DUMP_DIR=<dir>` on a lab build writes the eight WAVs
+and logs total synth time (see `docs/audio.md`).
 
 Asset packer note: there is no source-art tree in this repo, so packing
 stays deferred by design (validator-first). If source art appears, use
@@ -175,10 +181,11 @@ before `screens.update`. Watched paths resolve through `assetPath()`
 (same mapping as the loaders) and the directory listing is snapshotted
 at startup — files created after launch require a restart. Lab outputs
 (`build/debug/...`) are CWD-relative: run from the repo root. JSON goes through the strict whole-set reload
-(keep last-good); PNG/MP3/TTF go through replacement-first
+(keep last-good); PNG/TTF go through replacement-first
 `ResourceManager::reload*` (load+validate new, swap, unload old; a failed
-reload keeps the last-good resource and records a diagnostic). Desktop
-only; Android has no watcher.
+reload keeps the last-good resource and records a diagnostic). Audio is
+never file-watched (T046): F8/manual reload re-synthesizes each sound by
+stem via `reloadSound`. Desktop only; Android has no watcher.
 
 ## Profiling
 
