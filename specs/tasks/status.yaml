@@ -352,13 +352,12 @@ tasks:
   T044:
     name: Web animation parity (card motion, transitions, deal-in)
     status: done
+    depends: ~
+    phase: 0
+    critical: false
   T045:
     name: Board card animation smoothness (scroll sync, row fades)
     status: done
-    depends:
-      - T044
-    phase: 6
-    critical: false
     depends:
       - T028
       - T035
@@ -366,6 +365,13 @@ tasks:
       - T041
       - T042
       - T043
+      - T044
+    phase: 6
+    critical: false
+  T046:
+    name: audio assets sfx synthesis
+    status: pending
+    depends: ~
     phase: 6
     critical: false
 phases:
